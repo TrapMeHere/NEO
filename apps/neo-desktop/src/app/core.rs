@@ -54,6 +54,7 @@ impl NeoApp {
             pending_delete: None,
             drag: None,
             box_select: None,
+            lasso_select: None,
             clipboard: Clipboard::default(),
             parallel: None,
             journal_path,

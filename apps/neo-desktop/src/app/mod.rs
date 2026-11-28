@@ -429,7 +429,10 @@ pub struct NeoApp {
     drag: Option<DragState>,
     /// Box-select rectangle (world-coordinate start/end)
     box_select: Option<(WorldPoint, WorldPoint)>,
+    /// 套索选择轨迹（Shift + 左键拖出，世界坐标顶点序列）
+    lasso_select: Option<Vec<WorldPoint>>,
     clipboard: Clipboard,
+    /// 平行工具：已激活，等待鼠标确定偏移距离/方向后再点击提交。
     parallel: Option<ParallelPending>,
     journal_path: PathBuf,
     data_path: Option<PathBuf>,

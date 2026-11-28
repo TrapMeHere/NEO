@@ -23,7 +23,9 @@ pub mod world;
 pub mod world_cache;
 
 pub use camera::{Camera, MAX_ZOOM, MIN_ZOOM, REBASE_THRESHOLD_M, TILE_SIZE};
-pub use geometry::{BoxSelectMode, box_select_mode, segment_intersects_bounds, way_matches_box};
+pub use geometry::{
+    BoxSelectMode, box_select_mode, segment_intersects_bounds, way_contained_by_polygon, way_matches_box,
+};
 pub use picking::{Hit, HitTester};
 pub use snap::{SnapHit, SnapTarget, closest_way_segment, resolve_snap, resolve_snap_unfiltered};
 pub use spatial::{SpatialEntry, SpatialIndex};

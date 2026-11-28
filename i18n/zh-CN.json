@@ -211,6 +211,7 @@
   "app.error.paste": "粘贴：{err}",
   "status.members_updated": "关系成员已更新",
   "status.box_selected": "框选：{n} 个对象",
+  "status.lasso_selected": "套索选中：{n} 个对象",
   "search.title": "查找",
   "search.query": "查询",
   "search.nodes": "节点",

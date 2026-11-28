@@ -211,6 +211,7 @@
   "app.error.paste": "Paste: {err}",
   "status.members_updated": "Relation members updated",
   "status.box_selected": "Box selection: {n} objects",
+  "status.lasso_selected": "Lasso selection: {n} objects",
   "search.title": "Find",
   "search.query": "Query",
   "search.nodes": "Nodes",

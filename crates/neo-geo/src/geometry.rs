@@ -94,6 +94,44 @@ pub fn way_matches_box(points: &[WorldPoint], bounds: &WorldBounds, mode: BoxSel
     }
 }
 
+/// Lasso selection: a way matches only when its **whole** geometry lies inside the polygon.
+///
+/// Unlike [`way_matches_box`] there is no contained/crossing choice: the lasso is strictly a
+/// containment selection. Every vertex must be inside, and no segment may cross a polygon edge
+/// (with a concave lasso, two inside vertices can still be joined by a segment that leaves it).
+pub fn way_contained_by_polygon(points: &[WorldPoint], polygon: &[WorldPoint]) -> bool {
+    if polygon.len() < 3 || points.is_empty() {
+        return false;
+    }
+    if !points.iter().all(|point| point_in_ring(*point, polygon)) {
+        return false;
+    }
+    let count = polygon.len();
+    for pair in points.windows(2) {
+        let (a, b) = (pair[0], pair[1]);
+        for index in 0..count {
+            if segments_cross_strictly(a, b, polygon[index], polygon[(index + 1) % count]) {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/// Whether two segments properly cross (touching endpoints/edges does not count).
+///
+/// Touching is deliberately allowed: a way lying exactly on the lasso edge should still count as
+/// contained, and float noise at vertices must not flip the result.
+fn segments_cross_strictly(a: WorldPoint, b: WorldPoint, c: WorldPoint, d: WorldPoint) -> bool {
+    let cross =
+        |o: WorldPoint, p: WorldPoint, q: WorldPoint| (p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x);
+    let d1 = cross(c, d, a);
+    let d2 = cross(c, d, b);
+    let d3 = cross(a, b, c);
+    let d4 = cross(a, b, d);
+    ((d1 > 0.0 && d2 < 0.0) || (d1 < 0.0 && d2 > 0.0)) && ((d3 > 0.0 && d4 < 0.0) || (d3 < 0.0 && d4 > 0.0))
+}
+
 /// Polyline length (world-coordinate meters; used only for LOD and simplification tolerance).
 pub fn polyline_length(points: &[WorldPoint]) -> f64 {
     points.windows(2).map(|w| w[0].dist(w[1])).sum()

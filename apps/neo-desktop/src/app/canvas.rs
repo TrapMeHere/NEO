@@ -369,9 +369,12 @@ impl NeoApp {
                             ui.ctx().request_repaint();
                         }
                     } else {
-                        // Left-drag on empty space
-                        // = box select (JOSM's selection tool behavior)
-                        self.box_select = Some((world, world));
+                        // Left-drag on empty space: Shift = lasso (mouse trajectory), otherwise box select.
+                        if ui.input(|i| i.modifiers.shift) {
+                            self.lasso_select = Some(vec![world]);
+                        } else {
+                            self.box_select = Some((world, world));
+                        }
                     }
                 }
             }
@@ -401,6 +404,21 @@ impl NeoApp {
         {
             self.box_select = Some((start, self.camera.screen_to_world(pointer_screen(pos))));
         }
+        // Shift + left-drag: append the pointer trajectory to the lasso polygon.
+        if response.dragged_by(egui::PointerButton::Primary)
+            && self.lasso_select.is_some()
+            && let Some(pos) = response.interact_pointer_pos()
+        {
+            let world = self.camera.screen_to_world(pointer_screen(pos));
+            // 采样：离上一个点太近就不记，避免上千个顶点拖慢多边形判定。
+            let min_step = self.camera.px_to_meters(3.0);
+            if let Some(points) = &mut self.lasso_select
+                && points.last().is_none_or(|last| last.dist(world) >= min_step)
+            {
+                points.push(world);
+            }
+            ui.ctx().request_repaint();
+        }
 
         // Right-button drag: pan the map (background)
         if response.dragged_by(egui::PointerButton::Secondary) {
@@ -428,11 +446,23 @@ impl NeoApp {
             ui.ctx().request_repaint();
         }
 
-        if response.drag_stopped_by(egui::PointerButton::Primary)
-            && let Some((start, end)) = self.box_select.take()
-        {
+        if response.drag_stopped_by(egui::PointerButton::Primary) {
             let additive = ui.input(|i| i.modifiers.command);
-            self.select_in_box(start, end, additive);
+            if let Some(points) = self.lasso_select.take() {
+                // 少于 3 个顶点围不成面（Shift+点击 会走普通点击分支，不会到这里）。
+                if points.len() >= 3 {
+                    self.select_in_lasso(&points, additive);
+                }
+                ui.ctx().request_repaint();
+            } else if let Some((start, end)) = self.box_select.take() {
+                self.select_in_box(start, end, additive);
+                ui.ctx().request_repaint();
+            }
+        }
+
+        // 平行工具：Esc 取消，等待鼠标定位距离。
+        if self.parallel.is_some() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.parallel = None;
             ui.ctx().request_repaint();
         }
 
@@ -599,12 +629,28 @@ impl NeoApp {
                 egui::StrokeKind::Inside,
             );
         }
+        // 套索预览：把鼠标轨迹连成闭合多边形（绿色，和穿越框选同色系）。
+        if let Some(points) = &self.lasso_select
+            && points.len() >= 2
+        {
+            let ppp = ui.ctx().pixels_per_point();
+            let screen: Vec<egui::Pos2> = points
+                .iter()
+                .map(|world| {
+                    let point = self.camera.world_to_screen(*world);
+                    egui::pos2(rect.min.x + point[0] / ppp, rect.min.y + point[1] / ppp)
+                })
+                .collect();
+            let stroke = egui::Stroke::new(1.5, egui::Color32::from_rgb(70, 190, 110));
+            ui.painter().add(egui::Shape::closed_line(screen, stroke));
+        }
         // Selection highlight + member nodes of selected/hovered ways (normal node style)
         self.draw_way_member_nodes_overlay(ui, rect, ppp);
         self.draw_selection_overlay(ui, rect, ppp);
         self.draw_midpoint_handles(ui, rect, ppp);
         self.draw_snap_overlay(ui, rect, ppp);
         self.draw_pending_draw_overlay(ui, rect, ppp);
+        self.draw_parallel_preview(ui, rect, ppp);
         // Measurement overlay: start
 
         // endpoint (or mouse position), showing the distance
@@ -675,6 +721,53 @@ impl NeoApp {
             egui::Stroke::new(1.0, egui::Color32::from_gray(70)),
             egui::StrokeKind::Inside,
         );
+    }
+
+    /// Lasso selection: only objects **fully inside** the free-hand polygon are selected.
+    pub(super) fn select_in_lasso(&mut self, polygon: &[WorldPoint], additive: bool) {
+        if polygon.len() < 3 {
+            return;
+        }
+        let bounds = WorldBounds::from_points_iter(polygon.iter().copied());
+        let mut nodes = Vec::new();
+        let mut ways = Vec::new();
+        self.editor.index().for_each_node(bounds, |entry| {
+            let Some(handle) = entry.as_node() else {
+                return;
+            };
+            let Some(pos) = self.editor.data().nodes.position(handle) else {
+                return;
+            };
+            if neo_geo::geometry::point_in_ring(WorldPoint::from_latlon(pos), polygon)
+                && let Some(id) = self.editor.data().nodes.id(handle)
+            {
+                nodes.push(id);
+            }
+        });
+        self.editor.index().for_each_way(bounds, |entry| {
+            let Some(handle) = entry.as_way() else {
+                return;
+            };
+            let points = neo_geo::geometry::way_world_points(self.editor.data(), handle);
+            if neo_geo::way_contained_by_polygon(&points, polygon)
+                && let Some(id) = self.editor.data().ways.id(handle)
+            {
+                ways.push(id);
+            }
+        });
+
+        if !additive {
+            self.editor.selection_mut().clear();
+        }
+        let total = nodes.len() + ways.len();
+        for id in nodes {
+            self.editor.selection_mut().insert(ObjectKind::Node, id);
+        }
+        for id in ways {
+            self.editor.selection_mut().insert(ObjectKind::Way, id);
+        }
+        self.status = tf("status.lasso_selected", &[("n", &total.to_string())]);
+        self.resync_tags();
     }
 
     /// Box selection (CAD / JOSM): left→right only selects features entirely inside; right→left selects intersecting or contained features.
