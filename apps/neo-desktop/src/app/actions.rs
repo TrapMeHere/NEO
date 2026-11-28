@@ -18,7 +18,9 @@ use neo_tools::ToolKind;
 use neo_ui::{RelationMemberEdit, UiActions, UiMode};
 use std::path::PathBuf;
 
-use super::{NeoApp, NotesRequest, autosave_dir, data_dir, kind_from_name, load_dataset_file};
+use super::{
+    NeoApp, NotesRequest, ParallelPending, autosave_dir, data_dir, kind_from_name, load_dataset_file,
+};
 
 /// Flattens an ID list into one hint line (at most 5 listed; the rest omitted).
 fn id_list(ids: &[ObjectId]) -> String {
@@ -61,6 +63,7 @@ impl NeoApp {
             actions.mirror_vertical = false;
             actions.unglue = false;
             actions.parallel_way = false;
+            actions.parallel_way_move = false;
             actions.orthogonalize = false;
             actions.join_areas = false;
             actions.move_node_onto_way = false;
@@ -804,6 +807,8 @@ impl NeoApp {
         }
         if let Some(mode) = actions.mode {
             self.mode = mode;
+            // 切换工具时取消未提交的平行操作。
+            self.parallel = None;
             self.controller.set_tool(match mode {
                 UiMode::Select | UiMode::Measure | UiMode::SplitPoint => ToolKind::Select,
                 UiMode::DrawPoint => ToolKind::DrawPoint,
@@ -1115,7 +1120,17 @@ impl NeoApp {
             self.unglue_selected_nodes();
         }
         if actions.parallel_way {
-            self.parallel_copy_way();
+            // 再按一次 = 取消；否则进入"移动鼠标定距离"的状态，点击画布时才提交。
+            if self.parallel.take().is_some() {
+                self.scene = None;
+            } else if let Some(way) = self.editor.selection().ways().iter().next().copied() {
+                self.parallel = Some(ParallelPending {
+                    way,
+                    move_mode: actions.parallel_way_move,
+                });
+            } else {
+                self.status = t("app.error.no_selection").into();
+            }
         }
         if actions.orthogonalize {
             self.orthogonalize_selected();

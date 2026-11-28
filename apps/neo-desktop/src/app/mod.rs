@@ -388,6 +388,14 @@ struct TileKey {
     y: u32,
 }
 
+/// 平行工具的待确认状态：偏移距离与方向由鼠标位置实时决定。
+struct ParallelPending {
+    /// 目标 way。
+    way: ObjectId,
+    /// 按下按钮时是否按住 Shift：true = 原地平移（闭合图形=缩放）。
+    move_mode: bool,
+}
+
 /// Docked data layer (inactive, rendered read-only).
 struct ParkedLayer {
     label: String,
@@ -422,6 +430,7 @@ pub struct NeoApp {
     /// Box-select rectangle (world-coordinate start/end)
     box_select: Option<(WorldPoint, WorldPoint)>,
     clipboard: Clipboard,
+    parallel: Option<ParallelPending>,
     journal_path: PathBuf,
     data_path: Option<PathBuf>,
     /// Whether the help window is shown

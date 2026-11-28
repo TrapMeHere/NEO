@@ -119,8 +119,6 @@
   "tool.area": "建立面",
   "tool.measure": "測距",
   "tool.finish": "完成",
-  "tool.reverse": "反轉",
-  "tool.merge": "合併路徑",
   "toolbar.open": "開啟…",
   "toolbar.open_session": "開啟會話",
   "toolbar.undo": "撤銷",

@@ -222,6 +222,8 @@ pub struct UiActions {
     pub unglue: bool,
     /// Copy the selected ways and offset them into a parallel line.
     pub parallel_way: bool,
+    /// Parallel in **move** mode (Shift): offset the original in place; closed shapes scale.
+    pub parallel_way_move: bool,
     /// Make the selected way's segments orthogonal (horizontal/vertical).
     pub orthogonalize: bool,
     /// Merge the selected closed ways into one multipolygon relation.

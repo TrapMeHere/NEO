@@ -119,8 +119,6 @@
   "tool.area": "Ajouter une zone",
   "tool.measure": "Mesurer",
   "tool.finish": "Terminer",
-  "tool.reverse": "Inverser",
-  "tool.merge": "Fusionner les chemins",
   "toolbar.open": "Ouvrir…",
   "toolbar.open_session": "Ouvrir une session",
   "toolbar.undo": "Annuler",

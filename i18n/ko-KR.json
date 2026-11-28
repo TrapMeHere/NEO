@@ -119,8 +119,6 @@
   "tool.area": "영역 추가",
   "tool.measure": "측정",
   "tool.finish": "마침",
-  "tool.reverse": "반전",
-  "tool.merge": "웨이 병합",
   "toolbar.open": "열기…",
   "toolbar.open_session": "세션 열기",
   "toolbar.undo": "실행 취소",

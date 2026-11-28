@@ -445,7 +445,11 @@ impl NeoApp {
             } else {
                 let screen = pointer_screen(pos);
                 let world = self.camera.screen_to_world(screen);
-                if self.mode == UiMode::Measure {
+                if let Some(pending) = self.parallel.take() {
+                    // 平行工具：点击位置决定偏移距离与方向。
+                    self.commit_parallel(&pending, world);
+                    ui.ctx().request_repaint();
+                } else if self.mode == UiMode::Measure {
                     self.measure_click(world);
                 } else if self.mode == UiMode::SplitPoint {
                     // Split at node: when the clicked node is an interior node of a way, split the ways through it here.
@@ -1037,6 +1041,29 @@ impl NeoApp {
     }
 
     /// While drawing: thicker ways, enlarged nodes, and a rubber band from the last point to the mouse.
+    /// 平行工具的实时预览：按当前鼠标位置算出的偏移线（距离与方向都跟着鼠标）。
+    pub(super) fn draw_parallel_preview(&self, ui: &egui::Ui, rect: egui::Rect, ppp: f32) {
+        let Some(pending) = self.parallel.as_ref() else {
+            return;
+        };
+        let Some(hover) = self.hover_world else {
+            return;
+        };
+        let Some(geometry) = neo_tools::parallel_geometry_at(&self.editor, pending.way, hover) else {
+            return;
+        };
+        let to_screen = |world: WorldPoint| -> egui::Pos2 {
+            let screen = self.camera.world_to_screen(world);
+            rect.min + egui::vec2(screen[0] / ppp, screen[1] / ppp)
+        };
+        let color = egui::Color32::from_rgb(120, 210, 120);
+        let points: Vec<egui::Pos2> = geometry.points.iter().map(|point| to_screen(*point)).collect();
+        if points.len() >= 2 {
+            ui.painter()
+                .add(egui::Shape::line(points, egui::Stroke::new(2.0, color)));
+        }
+    }
+
     pub(super) fn draw_pending_draw_overlay(&self, ui: &egui::Ui, rect: egui::Rect, ppp: f32) {
         if !self.data_listed || !self.layer_visible || !self.controller.tool.is_draw() {
             return;

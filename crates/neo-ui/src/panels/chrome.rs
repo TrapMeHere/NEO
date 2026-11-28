@@ -445,6 +445,7 @@ pub fn menu_bar(ui: &mut Ui, actions: &mut UiActions, state: UiState<'_>, lat: f
                 .clicked()
             {
                 actions.extrude = true;
+                actions.parallel_way_move = ui.input(|input| input.modifiers.shift);
                 ui.close();
             }
             if ui
@@ -606,11 +607,11 @@ pub fn tool_palette(ui: &mut Ui, actions: &mut UiActions, state: UiState<'_>) {
             actions.finish_way = true;
         }
         ui.separator();
-        if icon_button(ui, ph::ARROWS_MERGE, t("tool.merge"), true) {
-            actions.merge_ways = true;
-        }
-        if icon_button(ui, ph::ARROWS_LEFT_RIGHT, t("tool.reverse"), true) {
-            actions.reverse_way = true;
+        // 平行工具：默认复制一条平行线；按住 Shift 改为原地平移（闭合图形=缩放）。
+        let parallel_move = ui.input(|input| input.modifiers.shift);
+        if icon_button(ui, ph::COPY_SIMPLE, t("tool.parallel"), true) {
+            actions.parallel_way = true;
+            actions.parallel_way_move = parallel_move;
         }
     });
 }

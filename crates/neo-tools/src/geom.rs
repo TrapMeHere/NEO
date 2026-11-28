@@ -389,56 +389,168 @@ pub fn unglue_selected_nodes(editor: &mut Editor) -> ToolEffect {
     }
 }
 
-/// Copy a way with the same tags, offset 10 metres along its normal.
-pub fn parallel_copy_way(editor: &mut Editor) -> ToolEffect {
-    let Some((ObjectKind::Way, way)) = primary_target(editor) else {
-        return note("app.error.no_selection");
+/// 平行工具的行为（由按下按钮时是否按住 Shift 决定）。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ParallelMode {
+    /// 复制出一条新的平行 way，原对象不动。
+    Copy,
+    /// 原地平移：闭合图形等价于缩放（圆的半径随之变化）。
+    Move,
+}
+
+/// 由鼠标位置算出的平行偏移。
+#[derive(Clone, Debug, PartialEq)]
+pub struct ParallelGeometry {
+    /// 偏移后的顶点；闭合环会把首点重复到末尾，与 way 的节点序列一一对应。
+    pub points: Vec<WorldPoint>,
+    /// 实际偏移距离（米）。
+    pub distance_m: f64,
+    /// 目标 way 是否闭合。
+    pub closed: bool,
+}
+
+/// 把鼠标位置换算成真平行偏移：距离 = 指针到 way 的垂距，方向 = 指针所在的一侧。
+///
+/// * 闭合 way：指针在环外就外扩（圆的半径变大），在环内就内缩；
+///   内缩超过内切半径时返回 `None`（不生成翻转的假多边形）。
+/// * 开放 way：按指针落在 way 的左侧还是右侧决定偏移方向。
+///
+/// 距离小于 10 cm（贴着线）时返回 `None`，避免生成重合的复制品。
+pub fn parallel_geometry_at(editor: &Editor, way: ObjectId, pointer: WorldPoint) -> Option<ParallelGeometry> {
+    let handle = editor.data().way_handle(way)?;
+    let ids = editor.data().way_node_ids(handle);
+    if ids.len() < 2 {
+        return None;
+    }
+    let mut points: Vec<WorldPoint> = Vec::with_capacity(ids.len());
+    for id in &ids {
+        let node = editor.data().node_handle(*id)?;
+        let pos = editor.data().nodes.position(node)?;
+        points.push(WorldPoint::from_latlon(pos));
+    }
+
+    // 最近的一段 + 垂距：距离和方向都由鼠标位置决定。
+    let mut nearest = (points[0], f64::INFINITY, 0usize);
+    for index in 0..points.len() - 1 {
+        let (closest, distance, _) =
+            neo_geo::geometry::point_segment_closest(pointer, points[index], points[index + 1]);
+        if distance < nearest.1 {
+            nearest = (closest, distance, index);
+        }
+    }
+    let distance_m = nearest.1;
+    if !distance_m.is_finite() || distance_m < 0.1 {
+        return None;
+    }
+
+    let closed = ids.len() >= 4 && ids.first() == ids.last();
+    let offset = if closed {
+        let outward = !neo_geo::geometry::point_in_ring(pointer, &points);
+        neo_geo::geometry::parallel_offset_ring(&points, distance_m, outward)?
+    } else {
+        let from = points[nearest.2];
+        let to = points[nearest.2 + 1];
+        let left = (-(to.y - from.y), to.x - from.x);
+        let toward = (pointer.x - nearest.0.x, pointer.y - nearest.0.y);
+        let side = if left.0 * toward.0 + left.1 * toward.1 >= 0.0 {
+            1
+        } else {
+            -1
+        };
+        let mut out = Vec::with_capacity(points.len());
+        neo_geo::geometry::offset_polyline_into(&points, distance_m, side, &mut out);
+        if out.len() != points.len() {
+            return None;
+        }
+        out
     };
+    Some(ParallelGeometry {
+        points: offset,
+        distance_m,
+        closed,
+    })
+}
+
+/// 用 [`parallel_geometry_at`] 的结果执行平行复制 / 原地平移。
+pub fn parallel_apply(
+    editor: &mut Editor,
+    way: ObjectId,
+    geometry: &ParallelGeometry,
+    mode: ParallelMode,
+) -> ToolEffect {
     let Some(handle) = editor.data().way_handle(way) else {
         return note("app.error.no_selection");
     };
     let ids = editor.data().way_node_ids(handle);
-    let points: Vec<WorldPoint> = ids
-        .iter()
-        .filter_map(|id| {
-            editor
-                .data()
-                .node_handle(*id)
-                .and_then(|node| editor.data().nodes.position(node))
-                .map(WorldPoint::from_latlon)
-        })
-        .collect();
-    if points.len() < 2 {
+    if ids.len() != geometry.points.len() {
         return note("app.error.way_too_short");
     }
-    let tags = editor
-        .data()
-        .way_view(handle)
-        .map(|view| resolved_tags(editor.data(), view.info.tags))
-        .unwrap_or_default();
-    let mut new_ids = Vec::with_capacity(points.len());
-    let mut commands: Vec<Box<dyn Command>> = Vec::new();
-    for index in 0..points.len() {
-        let prev = points[index.saturating_sub(1)];
-        let next = points[(index + 1).min(points.len() - 1)];
-        let (nx, ny) = unit_normal(prev, next);
-        let pos = WorldPoint::new(points[index].x + nx * 10.0, points[index].y + ny * 10.0).to_latlon();
-        let id = editor.next_local_id();
-        let mut add = AddNode::new(pos, Vec::new());
-        add.id = Some(id);
-        new_ids.push(id);
-        commands.push(Box::new(add));
-    }
-    let new_way = editor.next_local_id();
-    let mut add_way = AddWay::new(new_ids, tags);
-    add_way.id = Some(new_way);
-    commands.push(Box::new(add_way));
-    match editor.execute_batch(commands) {
-        Ok(()) => {
-            editor.selection_mut().select_only(ObjectKind::Way, new_way);
-            edited("status.parallel_created", None, None)
+    match mode {
+        ParallelMode::Copy => {
+            let tags = editor
+                .data()
+                .way_view(handle)
+                .map(|view| resolved_tags(editor.data(), view.info.tags))
+                .unwrap_or_default();
+            // 闭合环的末点与首点重合：复用同一个新节点 ID，复制品才是真正的闭合 way。
+            let unique = if geometry.closed {
+                geometry.points.len() - 1
+            } else {
+                geometry.points.len()
+            };
+            let mut new_ids: Vec<ObjectId> = Vec::with_capacity(unique + 1);
+            let mut commands: Vec<Box<dyn Command>> = Vec::with_capacity(unique + 1);
+            for point in &geometry.points[..unique] {
+                let id = editor.next_local_id();
+                let mut add = AddNode::new(point.to_latlon(), Vec::new());
+                add.id = Some(id);
+                new_ids.push(id);
+                commands.push(Box::new(add));
+            }
+            if geometry.closed {
+                new_ids.push(new_ids[0]);
+            }
+            let new_way = editor.next_local_id();
+            let mut add_way = AddWay::new(new_ids, tags);
+            add_way.id = Some(new_way);
+            commands.push(Box::new(add_way));
+            match editor.execute_batch(commands) {
+                Ok(()) => {
+                    editor.selection_mut().select_only(ObjectKind::Way, new_way);
+                    edited("status.parallel_created", None, None)
+                }
+                Err(err) => fail(err),
+            }
         }
-        Err(err) => fail(err),
+        ParallelMode::Move => {
+            let mut commands: Vec<Box<dyn Command>> = Vec::with_capacity(ids.len());
+            let mut seen: HashMap<ObjectId, ()> = HashMap::with_capacity(ids.len());
+            for (index, id) in ids.iter().enumerate() {
+                // 闭合 way 首尾是同一个节点，只移动一次。
+                if seen.insert(*id, ()).is_some() {
+                    continue;
+                }
+                let Some(target) = geometry.points.get(index).copied() else {
+                    continue;
+                };
+                let from = editor
+                    .data()
+                    .node_handle(*id)
+                    .and_then(|node| editor.data().nodes.position(node))
+                    .map(WorldPoint::from_latlon);
+                let Some(from) = from else {
+                    continue;
+                };
+                commands.push(Box::new(MoveNode::new(*id, from.to_latlon(), target.to_latlon())));
+            }
+            if commands.is_empty() {
+                return note("app.error.way_too_short");
+            }
+            match editor.execute_batch(commands) {
+                Ok(()) => edited("status.parallel_moved", None, None),
+                Err(err) => fail(err),
+            }
+        }
     }
 }
 
@@ -712,6 +824,128 @@ mod tests {
         cmd.id = Some(id);
         editor.execute(Box::new(cmd)).unwrap();
         id
+    }
+
+    #[test]
+    fn parallel_copy_of_a_closed_way_stays_closed_and_grows() {
+        let mut editor = Editor::new(DataSet::new());
+        let a = add_node(&mut editor, 0.0, 0.0);
+        let b = add_node(&mut editor, 0.0, 0.001);
+        let c = add_node(&mut editor, 0.001, 0.001);
+        let d = add_node(&mut editor, 0.001, 0.0);
+        let way = editor.next_local_id();
+        let mut cmd = AddWay::new(vec![a, b, c, d, a], Vec::new());
+        cmd.id = Some(way);
+        editor.execute(Box::new(cmd)).unwrap();
+        editor.selection_mut().select_only(ObjectKind::Way, way);
+
+        let original_area = {
+            let handle = editor.data().way_handle(way).unwrap();
+            let points = neo_geo::geometry::way_world_points(editor.data(), handle);
+            neo_geo::geometry::signed_area(&points).abs()
+        };
+
+        // 距离与方向都由鼠标位置决定：指针放在方块西侧外面。
+        let pointer = WorldPoint::from_latlon(LatLon::from_degrees(0.0005, -0.0002));
+        let geometry = parallel_geometry_at(&editor, way, pointer).expect("geometry");
+        assert!(geometry.closed, "闭合 way 的偏移结果必须闭合");
+        assert_eq!(geometry.points.len(), 5, "偏移点与节点序列一一对应");
+        assert!(geometry.distance_m > 10.0, "距离取自指针，应远大于 10 m");
+
+        let effect = parallel_apply(&mut editor, way, &geometry, ParallelMode::Copy);
+        assert!(matches!(effect, ToolEffect::Edited { .. }), "{effect:?}");
+
+        let new_way = editor
+            .selection()
+            .ways()
+            .iter()
+            .next()
+            .copied()
+            .expect("copy selected");
+        assert_ne!(new_way, way);
+        let handle = editor.data().way_handle(new_way).unwrap();
+        let refs = editor.data().way_node_ids(handle);
+        assert_eq!(refs.len(), 5, "闭合 way 复制后仍是 5 个节点引用");
+        assert_eq!(refs.first(), refs.last(), "复制出的面必须闭合（首尾同节点）");
+        let points = neo_geo::geometry::way_world_points(editor.data(), handle);
+        let new_area = neo_geo::geometry::signed_area(&points).abs();
+        assert!(
+            new_area > original_area * 1.1,
+            "外扩后面积应明显变大：{new_area} vs {original_area}"
+        );
+        // 原 way 不受影响。
+        assert_eq!(
+            editor.data().way_node_ids(editor.data().way_handle(way).unwrap()),
+            vec![a, b, c, d, a]
+        );
+    }
+
+    #[test]
+    fn parallel_move_on_a_circle_changes_the_radius_in_place() {
+        let mut editor = Editor::new(DataSet::new());
+        let sides = 32;
+        let radius_deg = 0.001;
+        let mut ids = Vec::with_capacity(sides);
+        for index in 0..sides {
+            let angle = std::f64::consts::TAU * index as f64 / sides as f64;
+            ids.push(add_node(
+                &mut editor,
+                radius_deg * angle.sin(),
+                radius_deg * angle.cos(),
+            ));
+        }
+        let mut nodes = ids.clone();
+        nodes.push(ids[0]);
+        let way = editor.next_local_id();
+        let mut cmd = AddWay::new(nodes, Vec::new());
+        cmd.id = Some(way);
+        editor.execute(Box::new(cmd)).unwrap();
+        editor.selection_mut().select_only(ObjectKind::Way, way);
+
+        let center = {
+            let handle = editor.data().way_handle(way).unwrap();
+            let points = neo_geo::geometry::way_world_points(editor.data(), handle);
+            let n = (points.len() - 1).max(1) as f64;
+            let cx = points[..points.len() - 1].iter().map(|p| p.x).sum::<f64>() / n;
+            let cy = points[..points.len() - 1].iter().map(|p| p.y).sum::<f64>() / n;
+            (cx, cy)
+        };
+        let radius_before = {
+            let handle = editor.data().way_handle(way).unwrap();
+            let points = neo_geo::geometry::way_world_points(editor.data(), handle);
+            (points[0].x - center.0).hypot(points[0].y - center.1)
+        };
+
+        // 指针放在圆外（环外 → 外扩），距离由它到圆的垂距决定。
+        let pointer = WorldPoint::from_latlon(LatLon::from_degrees(0.0, radius_deg * 1.5));
+        let geometry = parallel_geometry_at(&editor, way, pointer).expect("geometry");
+        assert!(geometry.closed);
+
+        let undo_before = editor.history().undo_len();
+        let effect = parallel_apply(&mut editor, way, &geometry, ParallelMode::Move);
+        assert!(matches!(effect, ToolEffect::Edited { .. }), "{effect:?}");
+
+        // 原地平移：仍是同一条 way（没有新建对象），节点 ID 不变，一次撤销。
+        assert_eq!(editor.selection().ways().iter().next().copied(), Some(way));
+        assert_eq!(editor.history().undo_len(), undo_before + 1);
+        let handle = editor.data().way_handle(way).unwrap();
+        let after = editor.data().way_node_ids(handle);
+        let mut expected = ids.clone();
+        expected.push(ids[0]);
+        assert_eq!(after, expected, "Move 不应增删节点");
+
+        let points = neo_geo::geometry::way_world_points(editor.data(), handle);
+        let radius_after = (points[0].x - center.0).hypot(points[0].y - center.1);
+        let delta = radius_after - radius_before;
+        // 多边形外扩 d 后外接半径增加 d / cos(pi/n)：n=32 时约 +0.48%。
+        let ratio = delta / geometry.distance_m;
+        assert!(
+            (ratio - 1.0).abs() < 0.01,
+            "半径变化应等于鼠标决定的偏移量：delta={delta} distance={}",
+            geometry.distance_m
+        );
+        // 首尾仍是同一个节点 —— 圆还是闭合的。
+        assert_eq!(points.first(), points.last());
     }
 
     #[test]

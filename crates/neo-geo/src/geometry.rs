@@ -811,6 +811,55 @@ pub fn offset_polyline_into(points: &[WorldPoint], distance_m: f64, side: i8, ou
     }
 }
 
+/// Real parallel offset of a **closed ring** — the curve every point of which is `distance_m`
+/// away from the input ring.
+///
+/// `outward = true` grows the ring (a circle's radius increases), `false` shrinks it. Built on the
+/// rendering-side [`offset_ring`] (winding-aware interior test + miter limit), plus two guarantees
+/// the editor needs:
+///
+/// * the input may or may not repeat its first point; the result is always closed (last == first);
+/// * when the offset exceeds the ring's inradius the ring inverts (the miter formula "passes
+///   through" the centre and yields a mirrored ring), so `None` is returned instead of an
+///   invalid polygon.
+pub fn parallel_offset_ring(ring: &[WorldPoint], distance_m: f64, outward: bool) -> Option<Vec<WorldPoint>> {
+    if !distance_m.is_finite() || distance_m <= 1e-9 {
+        return None;
+    }
+    let bare = strip_closing_point(ring);
+    if bare.len() < 3 {
+        return None;
+    }
+    let before = signed_area(bare);
+    if before.abs() <= 1e-9 {
+        return None;
+    }
+    let mut out = offset_ring(bare, distance_m, !outward);
+    if out.len() < 3 {
+        return None;
+    }
+    let after = signed_area(&out);
+    // 面积符号翻转 = 偏移量超过内切半径，环已经翻转/自交。
+    if after.abs() <= 1e-9 || before.signum() != after.signum() {
+        return None;
+    }
+    // 面积符号不够：把正方形内缩超过内切半径时，miter 会"穿过"中心再给出一个同向的小方框。
+    // 判据是每条对应边必须仍同向 —— 偏移后的边反向就说明该段已被蚀穿。
+    let n = bare.len();
+    for index in 0..n {
+        let from = bare[index];
+        let to = bare[(index + 1) % n];
+        let next_from = out[index];
+        let next_to = out[(index + 1) % n];
+        let dot = (to.x - from.x) * (next_to.x - next_from.x) + (to.y - from.y) * (next_to.y - next_from.y);
+        if dot <= 0.0 {
+            return None;
+        }
+    }
+    out.push(out[0]);
+    Some(out)
+}
+
 /// Append a polyline's stroke after existing triangles. Dashes must call this per segment; it must not overwrite each time.
 pub fn stroke_polyline_append(
     points: &[WorldPoint],

@@ -55,6 +55,7 @@ impl NeoApp {
             drag: None,
             box_select: None,
             clipboard: Clipboard::default(),
+            parallel: None,
             journal_path,
             data_path: None,
             show_help: std::env::var("NEO_SHOW_HELP").is_ok(),

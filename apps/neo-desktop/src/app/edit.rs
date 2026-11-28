@@ -6,7 +6,7 @@ use neo_geo::WorldPoint;
 use neo_i18n::{t, tf};
 use neo_tools::{ToolEffect, ToolNote};
 
-use super::{Clipboard, ClipboardNode, ClipboardRelation, ClipboardWay, NeoApp};
+use super::{Clipboard, ClipboardNode, ClipboardRelation, ClipboardWay, NeoApp, kind_from_name};
 
 impl NeoApp {
     /// Nodes involved in the current selection (selected nodes + all nodes of selected ways, deduplicated)
@@ -271,8 +271,18 @@ impl NeoApp {
         self.apply_tool(effect);
     }
 
-    pub(super) fn parallel_copy_way(&mut self) {
-        let effect = neo_tools::parallel_copy_way(&mut self.editor);
+    /// 平行工具：用指针位置确定偏移距离与方向，再按按下按钮时的 Shift 状态复制或原地平移。
+    pub(super) fn commit_parallel(&mut self, pending: &super::ParallelPending, pointer: WorldPoint) {
+        let Some(geometry) = neo_tools::parallel_geometry_at(&self.editor, pending.way, pointer) else {
+            self.status = t("app.error.parallel_degenerate").to_owned();
+            return;
+        };
+        let mode = if pending.move_mode {
+            neo_tools::ParallelMode::Move
+        } else {
+            neo_tools::ParallelMode::Copy
+        };
+        let effect = neo_tools::parallel_apply(&mut self.editor, pending.way, &geometry, mode);
         self.apply_tool(effect);
     }
 
