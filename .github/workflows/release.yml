@@ -78,6 +78,8 @@ jobs:
           $ErrorActionPreference = "Stop"
           $tag = "${{ github.ref_name }}"
           $name = "neo-desktop-$tag-windows-x86_64"
+          # 绝对路径：不要把产物位置交给步骤的当前目录（action 解析 glob 的基准目录可能不同）。
+          $zip = Join-Path $env:GITHUB_WORKSPACE "$name.zip"
           $stage = Join-Path $env:RUNNER_TEMP "package"
           New-Item -ItemType Directory -Force $stage | Out-Null
           Copy-Item out\cargo\release\neo-desktop.exe $stage
@@ -89,17 +91,21 @@ jobs:
           New-Item -ItemType Directory -Force -Path (Join-Path $assets "fonts") | Out-Null
           New-Item -ItemType Directory -Force -Path (Join-Path $assets "presets") | Out-Null
           Copy-Item assets\fonts\* (Join-Path $assets "fonts") -Force
-          foreach ($name in @("schema.neo", "suggestions.neo")) {
-            if (-not (Test-Path "assets\presets\$name")) { throw "missing assets/presets/$name" }
-            Copy-Item "assets\presets\$name" (Join-Path $assets "presets") -Force
+          foreach ($asset in @("schema.neo", "suggestions.neo")) {
+            if (-not (Test-Path "assets\presets\$asset")) { throw "missing assets/presets/$asset" }
+            Copy-Item "assets\presets\$asset" (Join-Path $assets "presets") -Force
           }
           Copy-Item assets\presets\README.md (Join-Path $assets "presets") -Force
           Copy-Item assets\presets\LICENSE-ISC.txt (Join-Path $assets "presets") -Force
           Copy-Item assets\presets\LICENSE-BSD-3-Clause.txt (Join-Path $assets "presets") -Force
-          Compress-Archive -Path "$stage\*" -DestinationPath "$name.zip"
-          $hash = (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLower()
-          "$hash  $name.zip" | Set-Content "$name.zip.sha256" -Encoding ascii
-          Get-Item "$name.zip","$name.zip.sha256" | Format-Table Name,Length
+          Compress-Archive -Path "$stage\*" -DestinationPath $zip
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  $name.zip" | Set-Content "$zip.sha256" -Encoding ascii
+          Get-Item $zip,"$zip.sha256" | ForEach-Object { Write-Host "artifact: $($_.FullName) ($($_.Length) bytes)" }
+
+      - name: List release artifacts
+        shell: pwsh
+        run: Get-ChildItem "$env:GITHUB_WORKSPACE" -Filter "neo-desktop-*" | Format-Table Name,Length
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
