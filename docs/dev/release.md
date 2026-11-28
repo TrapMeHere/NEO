@@ -2,7 +2,7 @@
 
 ## Version number
 
-Single source of truth for the version: the root `Cargo.toml`'s `[workspace.package] version` (currently `0.1.0`).
+Single source of truth for the version: the root `Cargo.toml`'s `[workspace.package] version` (currently `0.1.1`).
 Follow SemVer; for each release:
 
 1. Update the version in `Cargo.toml` (and the workspace package versions in `Cargo.lock`)
@@ -36,6 +36,10 @@ Release Notes are generated automatically by GitHub (`generate_release_notes: tr
 
 The release workflow parses the workspace version from `Cargo.toml`; if `v${version}` ≠ the tag,
 the job fails and prompts you to fix the version number first—avoiding releases where "the tag and the code version disagree".
+It then requires a `## [<version>]` section in `CHANGELOG.md`, so a release without notes cannot slip through.
+
+If the tag was created before the bump, move it: `git tag -f -a vX.Y.Z -m "NEO vX.Y.Z"` and
+`git push -f origin vX.Y.Z` (a tag push is what starts the workflow).
 
 ## GitHub Pages
 

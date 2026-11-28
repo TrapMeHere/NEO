@@ -2,7 +2,7 @@
 
 ## 版本号
 
-版本唯一来源：根 `Cargo.toml` 的 `[workspace.package] version`（当前 `0.1.0`）。
+版本唯一来源：根 `Cargo.toml` 的 `[workspace.package] version`（当前 `0.1.1`）。
 遵循 SemVer；每次发布：
 
 1. 更新 `Cargo.toml` 的 version（以及 `Cargo.lock` 中 workspace 包版本）
@@ -36,6 +36,10 @@ Release Notes 由 GitHub 自动生成（`generate_release_notes: true`），并�
 
 release workflow 会解析 `Cargo.toml` 的 workspace version，若 `v${version}` ≠ tag，
 任务失败并提示先修正版本号——避免“tag 与代码版本不一致”的发布。
+随后还会要求 `CHANGELOG.md` 里存在 `## [<version>]` 小节，避免发出没有发布说明的版本。
+
+如果 tag 是在 bump 之前打的，移动它：`git tag -f -a vX.Y.Z -m "NEO vX.Y.Z"`，
+再 `git push -f origin vX.Y.Z`（workflow 由 tag push 触发）。
 
 ## GitHub Pages
 

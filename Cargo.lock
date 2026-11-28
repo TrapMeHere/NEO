@@ -2730,11 +2730,11 @@ dependencies = [
 
 [[package]]
 name = "neo"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "neo-api"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64 0.23.1",
  "neo-core",
@@ -2750,7 +2750,7 @@ dependencies = [
 
 [[package]]
 name = "neo-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "neo-core",
@@ -2767,7 +2767,7 @@ dependencies = [
 
 [[package]]
 name = "neo-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -2775,7 +2775,7 @@ dependencies = [
 
 [[package]]
 name = "neo-desktop"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "eframe",
@@ -2810,7 +2810,7 @@ dependencies = [
 
 [[package]]
 name = "neo-editor"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "neo-core",
  "neo-geo",
@@ -2825,7 +2825,7 @@ dependencies = [
 
 [[package]]
 name = "neo-geo"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "earcutr",
  "neo-core",
@@ -2836,14 +2836,14 @@ dependencies = [
 
 [[package]]
 name = "neo-i18n"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "neo-imagery"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "neo-ipc",
  "reqwest",
@@ -2852,7 +2852,7 @@ dependencies = [
 
 [[package]]
 name = "neo-io"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "flate2",
  "neo-core",
@@ -2868,7 +2868,7 @@ dependencies = [
 
 [[package]]
 name = "neo-ipc"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64 0.23.1",
  "serde",
@@ -2877,7 +2877,7 @@ dependencies = [
 
 [[package]]
 name = "neo-osm"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "neo-core",
  "serde",
@@ -2887,7 +2887,7 @@ dependencies = [
 
 [[package]]
 name = "neo-persist"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "quick-xml 0.42.0",
  "rusqlite",
@@ -2898,7 +2898,7 @@ dependencies = [
 
 [[package]]
 name = "neo-plugin"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "neo-core",
  "neo-editor",
@@ -2913,7 +2913,7 @@ dependencies = [
 
 [[package]]
 name = "neo-prototype"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "neo-core",
@@ -2929,7 +2929,7 @@ dependencies = [
 
 [[package]]
 name = "neo-query"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "arc-swap",
  "neo-core",
@@ -2940,7 +2940,7 @@ dependencies = [
 
 [[package]]
 name = "neo-render"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "bytemuck",
  "image",
@@ -2956,7 +2956,7 @@ dependencies = [
 
 [[package]]
 name = "neo-scene"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "bytemuck",
  "earcutr",
@@ -2972,7 +2972,7 @@ dependencies = [
 
 [[package]]
 name = "neo-store"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "hashbrown 0.17.2",
  "neo-core",
@@ -2982,7 +2982,7 @@ dependencies = [
 
 [[package]]
 name = "neo-style"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "neo-core",
  "serde_json",
@@ -2991,7 +2991,7 @@ dependencies = [
 
 [[package]]
 name = "neo-sync"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "neo-api",
  "neo-core",
@@ -3007,7 +3007,7 @@ dependencies = [
 
 [[package]]
 name = "neo-tools"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "neo-core",
  "neo-editor",
@@ -3018,7 +3018,7 @@ dependencies = [
 
 [[package]]
 name = "neo-ui"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "egui",
  "egui-phosphor",
@@ -3031,7 +3031,7 @@ dependencies = [
 
 [[package]]
 name = "neo-validate"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "neo-core",
  "neo-osm",

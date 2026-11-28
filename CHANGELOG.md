@@ -5,14 +5,28 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+### Planned
+
+- More validator rules and relation-member presets
+- Three-platform installer cold start, 10M streaming scene re-test, 1-hour session memory curve
+- Ed25519 plugin signatures, real MapCSS text/icon drawing, embedded wasmtime in the desktop app
+
+## [0.1.1] - 2026-11-28
+
 ### Added
 
+- Relation manager: icon buttons (new / edit / delete) in the Relations panel header plus a relation window that edits a relation's tags and members, with member operations (add selection, remove, reorder, change role)
+- Preset categories are now two-level: the category is the identifying tag key and the subcategory is its value (`amenity=restaurant` → `restaurant`); presets identified by two keys are narrowed by the second key, and brand suggestions stay grouped by their identifying value
+- Lasso selection: Shift + left-drag draws a free-hand polygon; only objects completely inside it are selected (ways are checked per segment, so a concave lasso cannot pick a chord that leaves the polygon)
+- Tracing-based diagnostics: stylesheet parse failures, missing preset files, sidecar start-up failures, autosave failures, sync IPC failures and failed command rollbacks are now logged instead of silently degrading (the CLI also installs a subscriber)
 - Bilingual documentation site: English at `/en/`, Chinese at `/zh/`, built from `docs/` and `docs-zh/` with mdBook; a fixed language switcher in the top-right corner links every page to its counterpart
 
 - UI translations for French (`fr-FR`), German (`de-DE`), Russian (`ru-RU`), Arabic (`ar-EG`), Vietnamese (`vi-VN`), Japanese (`ja-JP`), Korean (`ko-KR`) and Malay (`ms-MY`); the Language menu, `NEO_LANG` and the OS-locale auto-detection recognize all of them, and the i18n checker validates every locale table
 
 ### Changed
 
+- The parallel tool now takes its offset distance and direction from the mouse position (live preview, one click to apply); Shift switches it to an in-place offset, so a closed shape such as a circle is scaled. It replaces the merge/reverse buttons in the left toolbar
+- Bridges, tunnels, embankments, cuttings and fords render as an overlay on the feature instead of replacing it: the underlying road keeps its class colour and width and only gains the structure casing / slope hachures
 - Repository baseline language switched to English: English is now the default UI language and `i18n/en-US.json` is the source language; `zh-CN`/`zh-TW` are translations (fallback chain `zh-TW → zh-CN → en-US`); documentation, code comments, scripts and CI templates are now written in English
 - The desktop app now is English-first: it remembers the language chosen in the Settings menu, otherwise detects the operating system UI locale at startup (English fallback) and selects the matching translation; `NEO_LANG` still overrides both
 - Tools menu regrouped by function: select/draw, measure, paths (split at point ↔ merge end-to-end, reverse, simplify), nodes (glue ↔ unglue, align, distribute, mirror in pairs), areas and other geometry
@@ -39,6 +53,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Removed
 
+- Removed the "extrude building outline" command: its semantics only held for open lines and it produced self-intersecting geometry for closed faces; the menu item, action, status text and translations went with it
 - Removed the "filter" feature (View → Filter…, hide selected): the `neo-ui` filter panel, the app-level `hidden` state and related checks, `neo-scene::SceneBuilder::set_hidden`, user-facing text and documentation were all removed
 
 ### Added (Phases 5–6)
@@ -65,12 +80,6 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - `neo-api`: end-to-end changeset upload tests (including retry after 409)
 - Sync conflicts: `KeepLocal` (retry after version alignment) and `TakeRemote` (re-download) strategies
 - Built-in OAuth client and callback; unified export window (XML/osmChange/PBF/session); bbox download of OSM data from the map
-
-### Planned
-
-- Relation editing improvements, box selection, more validator rules
-- Three-platform installer cold start, 10M streaming scene re-test, 1-hour session memory curve
-- Ed25519 plugin signatures, real MapCSS text/icon drawing, embedded wasmtime in the desktop app
 
 ## [0.1.0] - 2026-11-15
 
@@ -104,5 +113,6 @@ First runnable Windows desktop version (phases 2/3 complete).
 - Dragging decoupled from selection to avoid per-frame rebuilds.
 - Startup no longer opens a console window (release GUI subsystem).
 
-[Unreleased]: https://github.com/TrapMeHere/NEO/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/TrapMeHere/NEO/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/TrapMeHere/NEO/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/TrapMeHere/NEO/releases/tag/v0.1.0

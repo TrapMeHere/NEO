@@ -54,6 +54,11 @@ jobs:
           if ("v$version" -ne $tag) {
             throw "Tag $tag does not match workspace version v$version. Bump Cargo.toml first."
           }
+          # 发布说明也要先写好：否则会发出去一个没有 changelog 的版本。
+          $changelog = Get-Content CHANGELOG.md -Raw
+          if ($changelog -notmatch ("(?m)^## \[" + [regex]::Escape($version) + "\]")) {
+            throw "CHANGELOG.md has no '## [$version]' section. Write the release notes first."
+          }
           Write-Host "Releasing NEO v$version"
 
       - name: Check
@@ -111,5 +116,5 @@ jobs:
 
             - Download `neo-desktop-${{ github.ref_name }}-windows-x86_64.zip`, extract it, and run `neo-desktop.exe`
             - Verify: compare `Get-FileHash .\*.zip -Algorithm SHA256` against the `.sha256` file
-            - User guide and developer guide: https://novolife.github.io/neo/
+            - User guide and developer guide: https://trapmehere.github.io/NEO/
             - Full changelog: `CHANGELOG.md`
