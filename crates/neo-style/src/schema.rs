@@ -13,8 +13,11 @@
 //! Geometry is a bit flag: point=1, vertex=2, line=4, area=8, relation=16.
 //! A Chinese-name index of `u32::MAX` means the same as the English name.
 //!
-//! Categories are grouped by the first path segment of the preset id (e.g. `highway` / `amenity`);
-//! geometry filtering and tag matching are aligned with iD (`tags` + `matchScore`).
+//! Categories are keyed by the preset's **identifying tag key** (e.g. `highway` / `amenity`, falling
+//! back to the first path segment of the id); each category is subdivided by that key's **value**
+//! (`amenity=restaurant` → `restaurant`), and two-key presets narrow further by the second key
+//! (e.g. `amenity=place_of_worship` + `religion=christian` → `religion=christian`).
+//! Geometry filtering and tag matching are aligned with iD (`tags` + `matchScore`).
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::OnceLock;
@@ -44,7 +47,9 @@ pub struct SchemaPreset {
     pub suggestion: bool,
 }
 
-/// Preset category (first path segment of the id, e.g. `highway`).
+/// Preset category: the identifying tag **key** of its presets (e.g. `amenity`).
+///
+/// Falls back to the first path segment of the preset id when a preset has no usable matching key.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PresetCategory {
     /// Category id, e.g. `highway`.
@@ -54,6 +59,22 @@ pub struct PresetCategory {
     /// English name.
     pub name_en: String,
     /// Number of schema presets in this category (excluding brand suggestions).
+    pub count: usize,
+    /// Subcategories keyed by the identifying tag **value** (e.g. `restaurant`), sorted by count.
+    pub children: Vec<PresetSubcategory>,
+}
+
+/// Subcategory inside a [`PresetCategory`], keyed by the identifying tag value.
+///
+/// `amenity=restaurant` presets land in `restaurant`; when a preset is identified by two keys,
+/// the subcategory narrows to `key=value` of the second key (e.g. `religion=christian`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PresetSubcategory {
+    /// Subcategory id, e.g. `amenity/restaurant`.
+    pub id: String,
+    /// Display label: the raw tag value (e.g. `restaurant`) or `key=value` for two-key presets.
+    pub label: String,
+    /// Number of schema presets in this subcategory.
     pub count: usize,
 }
 
@@ -101,6 +122,8 @@ struct Catalog {
     categories: Vec<PresetCategory>,
     /// Preset id → its category id.
     membership: HashMap<String, String>,
+    /// Preset id → its subcategory id (absent when the identifying tag has no concrete value).
+    submembership: HashMap<String, String>,
     /// `(key, value)` → schema preset index; a `value` of `*` has its own entry.
     match_index: HashMap<(String, String), Vec<usize>>,
 }
@@ -120,6 +143,7 @@ fn empty_catalog() -> Catalog {
         schema: Vec::new(),
         categories: Vec::new(),
         membership: HashMap::new(),
+        submembership: HashMap::new(),
         match_index: HashMap::new(),
     }
 }
@@ -163,22 +187,121 @@ fn group_label(id: &str) -> (&'static str, &'static str) {
     }
 }
 
-fn build_categories(schema: &[SchemaPreset]) -> (Vec<PresetCategory>, HashMap<String, String>) {
-    let mut counts: BTreeMap<String, usize> = BTreeMap::new();
-    let mut membership = HashMap::with_capacity(schema.len());
-    for preset in schema {
-        let group = group_id_of(&preset.id).to_owned();
-        *counts.entry(group.clone()).or_insert(0) += 1;
-        membership.insert(preset.id.clone(), group);
+/// 双键细分规则：主键值命中 `primary` 且存在 `second` 键（值非通配）时，
+/// 子类再按第二个键的值细分，例如 `amenity=place_of_worship` + `religion=christian`
+/// 归入子类 `religion=christian`。
+struct DualKeyRule {
+    /// 主键值（如 `place_of_worship`）。
+    primary: &'static str,
+    /// 第二个键（如 `religion`）。
+    second: &'static str,
+}
+
+const DUAL_KEY_RULES: &[DualKeyRule] = &[
+    DualKeyRule {
+        primary: "place_of_worship",
+        second: "religion",
+    },
+    DualKeyRule {
+        primary: "parking",
+        second: "parking",
+    },
+    DualKeyRule {
+        primary: "service",
+        second: "service",
+    },
+    DualKeyRule {
+        primary: "tower",
+        second: "tower:type",
+    },
+    DualKeyRule {
+        primary: "administrative",
+        second: "admin_level",
+    },
+];
+
+/// 预设的 `(大类, 子类)`。
+///
+/// * **大类** = 识别键：优先取与预设 id 首段相同的键（与旧的 id 前缀分组保持一致），
+///   否则取第一个有具体值的键，再否则取第一个键；
+/// * **子类** = 该键的值（`amenity=restaurant` → `restaurant`）；值为 `*`（不限）时不分子类；
+/// * 命中 [`DUAL_KEY_RULES`] 时，子类改为第二个键的 `键=值`，实现双 key 细分。
+fn group_of(preset: &SchemaPreset) -> (String, Option<String>) {
+    let prefix = group_id_of(&preset.id);
+    let mut tags: Vec<(&str, &str)> = preset
+        .match_tags
+        .iter()
+        .filter(|(key, _)| !key.is_empty())
+        .map(|(key, value)| (key.as_str(), value.as_str()))
+        .collect();
+    tags.sort_unstable();
+
+    let primary = tags
+        .iter()
+        .find(|(key, _)| *key == prefix)
+        .or_else(|| tags.iter().find(|(_, value)| *value != "*" && !value.is_empty()))
+        .or_else(|| tags.first());
+    let Some((key, value)) = primary else {
+        return (prefix.to_owned(), None);
+    };
+    let category = (*key).to_owned();
+    if *value == "*" || value.is_empty() {
+        return (category, None);
     }
+    for rule in DUAL_KEY_RULES {
+        if rule.primary == *value
+            && let Some((_, second)) = tags
+                .iter()
+                .find(|(key, value)| *key == rule.second && *value != "*" && !value.is_empty())
+        {
+            return (category, Some(format!("{}={second}", rule.second)));
+        }
+    }
+    (category, Some((*value).to_owned()))
+}
+
+/// Grouping tables derived from the schema presets.
+struct CatalogGroups {
+    categories: Vec<PresetCategory>,
+    membership: HashMap<String, String>,
+    submembership: HashMap<String, String>,
+}
+
+fn build_categories(schema: &[SchemaPreset]) -> CatalogGroups {
+    let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+    let mut sub_counts: BTreeMap<(String, String), usize> = BTreeMap::new();
+    let mut membership = HashMap::with_capacity(schema.len());
+    let mut submembership = HashMap::with_capacity(schema.len());
+    for preset in schema {
+        let (category, sub) = group_of(preset);
+        *counts.entry(category.clone()).or_insert(0) += 1;
+        membership.insert(preset.id.clone(), category.clone());
+        if let Some(sub) = sub {
+            let sub_id = format!("{category}/{sub}");
+            *sub_counts.entry((category, sub_id.clone())).or_insert(0) += 1;
+            submembership.insert(preset.id.clone(), sub_id);
+        }
+    }
+
     let mut categories = Vec::with_capacity(counts.len());
     for (id, count) in counts {
         let (zh, en) = group_label(&id);
+        let mut children: Vec<PresetSubcategory> = sub_counts
+            .iter()
+            .filter(|((category, _), _)| *category == id)
+            .map(|((_, sub_id), count)| PresetSubcategory {
+                id: sub_id.clone(),
+                label: sub_id.rsplit('/').next().unwrap_or(sub_id).to_owned(),
+                count: *count,
+            })
+            .collect();
+        children.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.label.cmp(&b.label)));
         categories.push(PresetCategory {
             name_zh: if zh.is_empty() { id.clone() } else { zh.to_owned() },
             name_en: if en.is_empty() { id.clone() } else { en.to_owned() },
             id,
             count,
+            children,
         });
     }
     const PINNED: &[&str] = &[
@@ -190,7 +313,11 @@ fn build_categories(schema: &[SchemaPreset]) -> (Vec<PresetCategory>, HashMap<St
         let bi = PINNED.iter().position(|id| *id == b.id).unwrap_or(usize::MAX);
         ai.cmp(&bi).then_with(|| a.id.cmp(&b.id))
     });
-    (categories, membership)
+    CatalogGroups {
+        categories,
+        membership,
+        submembership,
+    }
 }
 
 fn build_match_index(presets: &[SchemaPreset]) -> HashMap<(String, String), Vec<usize>> {
@@ -370,14 +497,15 @@ fn load_catalog() -> Catalog {
         tracing::warn!("schema.neo is not a readable preset file; preset list is empty");
         return empty_catalog();
     };
-    let (categories, membership) = build_categories(&decoded.presets);
+    let groups = build_categories(&decoded.presets);
     let match_index = build_match_index(&decoded.presets);
     Catalog {
         schema_version: decoded.schema_version,
         nsi_version: decoded.nsi_version,
         schema: decoded.presets,
-        categories,
-        membership,
+        categories: groups.categories,
+        membership: groups.membership,
+        submembership: groups.submembership,
         match_index,
     }
 }
@@ -541,6 +669,29 @@ pub fn preset_in_category(preset_id: &str, category_id: &str) -> bool {
     group_id_of(preset_id) == category_id
 }
 
+/// Whether a preset belongs to a subcategory of a category.
+///
+/// `subcategory_id` is the full id from [`PresetSubcategory::id`] (e.g. `amenity/restaurant`);
+/// an empty id means "any subcategory" and falls back to [`preset_in_category`].
+pub fn preset_in_subcategory(preset_id: &str, category_id: &str, subcategory_id: &str) -> bool {
+    if subcategory_id.is_empty() {
+        return preset_in_category(preset_id, category_id);
+    }
+    if !preset_in_category(preset_id, category_id) {
+        return false;
+    }
+    if let Some(sub) = catalog().submembership.get(preset_id) {
+        return sub == subcategory_id;
+    }
+    // 品牌建议等未进分类表的预设：没有子类归属。
+    false
+}
+
+/// Subcategory id of a preset, if it has one (e.g. `amenity/restaurant`).
+pub fn preset_subcategory_of(preset_id: &str) -> Option<&'static str> {
+    catalog().submembership.get(preset_id).map(String::as_str)
+}
+
 /// Category id the preset belongs to (0 or 1).
 pub fn categories_for_preset(preset_id: &str) -> Vec<&'static str> {
     if let Some(group) = catalog().membership.get(preset_id) {
@@ -647,5 +798,125 @@ mod tests {
     #[test]
     fn rejects_a_short_file() {
         assert!(decode_presets(b"NEOP", KIND_SCHEMA, false).is_none());
+    }
+
+    fn preset(id: &str, tags: &[(&str, &str)]) -> SchemaPreset {
+        let pairs: Vec<(String, String)> = tags
+            .iter()
+            .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
+            .collect();
+        SchemaPreset {
+            id: id.to_owned(),
+            name_zh: id.to_owned(),
+            name_en: id.to_owned(),
+            tags: pairs.clone(),
+            match_tags: pairs,
+            match_score: 1.0,
+            remove_keys: Vec::new(),
+            geometry: Vec::new(),
+            suggestion: false,
+        }
+    }
+
+    #[test]
+    fn category_is_the_key_subcategory_is_its_value() {
+        assert_eq!(
+            group_of(&preset("amenity/restaurant", &[("amenity", "restaurant")])),
+            ("amenity".to_owned(), Some("restaurant".to_owned()))
+        );
+        assert_eq!(
+            group_of(&preset("landuse/residential", &[("landuse", "residential")])),
+            ("landuse".to_owned(), Some("residential".to_owned()))
+        );
+    }
+
+    #[test]
+    fn wildcard_value_has_no_subcategory() {
+        assert_eq!(
+            group_of(&preset("building", &[("building", "*")])),
+            ("building".to_owned(), None)
+        );
+    }
+
+    #[test]
+    fn dual_key_narrows_by_the_second_key() {
+        // amenity=place_of_worship + religion=christian → 子类按 religion 细分。
+        assert_eq!(
+            group_of(&preset(
+                "amenity/place_of_worship/christian",
+                &[("amenity", "place_of_worship"), ("religion", "christian")]
+            )),
+            ("amenity".to_owned(), Some("religion=christian".to_owned()))
+        );
+    }
+
+    #[test]
+    fn brand_suggestions_group_by_the_identifying_value_only() {
+        // 品牌建议带 brand=*，不能因此为每个品牌生成一个子类。
+        assert_eq!(
+            group_of(&preset(
+                "amenity/restaurant|McDonald's",
+                &[("amenity", "restaurant"), ("brand", "McDonald's")]
+            )),
+            ("amenity".to_owned(), Some("restaurant".to_owned()))
+        );
+    }
+
+    #[test]
+    fn presets_without_matching_tags_fall_back_to_the_id_prefix() {
+        assert_eq!(
+            group_of(&preset("type/multipolygon", &[])),
+            ("type".to_owned(), None)
+        );
+    }
+
+    #[test]
+    fn build_categories_nests_subcategories_with_counts() {
+        let schema = vec![
+            preset("amenity/restaurant", &[("amenity", "restaurant")]),
+            preset("amenity/cafe", &[("amenity", "cafe")]),
+            preset("amenity/restaurant|Brand", &[("amenity", "restaurant")]),
+            preset("building", &[("building", "*")]),
+            preset("building/house", &[("building", "house")]),
+        ];
+        let groups = build_categories(&schema);
+        let amenity = groups
+            .categories
+            .iter()
+            .find(|category| category.id == "amenity")
+            .expect("amenity category");
+        assert_eq!(amenity.count, 3);
+        let restaurant = amenity
+            .children
+            .iter()
+            .find(|sub| sub.id == "amenity/restaurant")
+            .expect("restaurant subcategory");
+        assert_eq!(restaurant.label, "restaurant");
+        assert_eq!(restaurant.count, 2, "两个餐厅预设应归入同一子类");
+        assert!(
+            amenity.children.iter().any(|sub| sub.id == "amenity/cafe"),
+            "cafe 是另一个子类"
+        );
+        let building = groups
+            .categories
+            .iter()
+            .find(|category| category.id == "building")
+            .expect("building category");
+        // building=* 不分子类，只有 building=house 有子类。
+        assert!(building.children.iter().any(|sub| sub.id == "building/house"));
+        assert!(building.children.iter().all(|sub| sub.label != "*"));
+
+        assert_eq!(
+            groups.membership.get("amenity/cafe").map(String::as_str),
+            Some("amenity")
+        );
+        assert_eq!(
+            groups.submembership.get("amenity/cafe").map(String::as_str),
+            Some("amenity/cafe")
+        );
+        assert!(
+            !groups.submembership.contains_key("building"),
+            "通配值不应有子类归属"
+        );
     }
 }

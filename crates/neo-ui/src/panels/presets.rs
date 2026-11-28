@@ -113,11 +113,15 @@ pub(super) fn preset_combo(
                     .copied()
                     .map(str::to_owned)
             });
+            let matched_sub = matched
+                .and_then(|preset| neo_style::preset_subcategory_of(&preset.id))
+                .map(str::to_owned);
             if !tags_editor.preset_pinned
                 && let Some(group) = matched_group.as_deref()
                 && visible.iter().any(|(category, _)| category.id == group)
             {
                 tags_editor.preset_category = group.to_owned();
+                tags_editor.preset_subcategory = matched_sub.clone().unwrap_or_default();
             }
             if !tags_editor.preset_category.is_empty()
                 && !visible
@@ -125,12 +129,28 @@ pub(super) fn preset_combo(
                     .any(|(category, _)| category.id == tags_editor.preset_category)
             {
                 tags_editor.preset_category.clear();
+                tags_editor.preset_subcategory.clear();
                 tags_editor.preset_pinned = false;
                 if let Some(group) = matched_group.as_deref()
                     && visible.iter().any(|(category, _)| category.id == group)
                 {
                     tags_editor.preset_category = group.to_owned();
+                    tags_editor.preset_subcategory = matched_sub.unwrap_or_default();
                 }
+            }
+            // 子类只来自当前大类；大类一换，旧的子类选择就失效了。
+            let children: Vec<&neo_style::PresetSubcategory> = visible
+                .iter()
+                .find(|(category, _)| category.id == tags_editor.preset_category)
+                .map(|(category, _)| category.children.iter().collect())
+                .unwrap_or_default();
+            if !children.is_empty()
+                && !tags_editor.preset_subcategory.is_empty()
+                && !children
+                    .iter()
+                    .any(|sub| sub.id == tags_editor.preset_subcategory)
+            {
+                tags_editor.preset_subcategory.clear();
             }
 
             let selected_name = if tags_editor.preset_category.is_empty() {
@@ -180,6 +200,47 @@ pub(super) fn preset_combo(
                 return;
             }
             let category_id = category_id.as_str();
+            // 子类下拉：大类下面按识别键的值再分一层（如 amenity → restaurant）。
+            if !children.is_empty() {
+                let sub_name = children
+                    .iter()
+                    .find(|sub| sub.id == tags_editor.preset_subcategory)
+                    .map(|sub| sub.label.clone())
+                    .unwrap_or_else(|| t("preset.category_all").to_owned());
+                if ui
+                    .selectable_label(tags_editor.preset_sub_picking, format!("{sub_name} ▾"))
+                    .clicked()
+                {
+                    tags_editor.preset_sub_picking = !tags_editor.preset_sub_picking;
+                }
+                if tags_editor.preset_sub_picking {
+                    let selected_sub = tags_editor.preset_subcategory.clone();
+                    egui::ScrollArea::vertical()
+                        .id_salt("neo-preset-sub-menu")
+                        .max_height(220.0)
+                        .show(ui, |ui| {
+                            if ui
+                                .selectable_label(selected_sub.is_empty(), t("preset.category_all"))
+                                .clicked()
+                            {
+                                tags_editor.preset_subcategory.clear();
+                                tags_editor.preset_sub_picking = false;
+                            }
+                            for sub in &children {
+                                let selected = selected_sub == sub.id;
+                                if ui
+                                    .selectable_label(selected, format!("{} ({})", sub.label, sub.count))
+                                    .clicked()
+                                {
+                                    tags_editor.preset_subcategory = sub.id.clone();
+                                    tags_editor.preset_sub_picking = false;
+                                }
+                            }
+                        });
+                    return;
+                }
+            }
+            let subcategory_id = tags_editor.preset_subcategory.clone();
             let matched_id = matched.map(|preset| preset.id.as_str());
             egui::ScrollArea::vertical()
                 .id_salt("neo-preset-list")
@@ -190,7 +251,15 @@ pub(super) fn preset_combo(
                         if shown >= 80 {
                             return;
                         }
-                        if !preset_list_hit(preset, geometry, category_id, &query, zh, categories) {
+                        if !preset_list_hit(
+                            preset,
+                            geometry,
+                            category_id,
+                            &subcategory_id,
+                            &query,
+                            zh,
+                            categories,
+                        ) {
                             return;
                         }
                         let name = if zh {
@@ -271,11 +340,13 @@ fn preset_list_hit(
     preset: &neo_style::SchemaPreset,
     geometry: neo_style::PresetGeometryFilter,
     category_id: &str,
+    subcategory_id: &str,
     query: &str,
     zh: bool,
     categories: &[neo_style::PresetCategory],
 ) -> bool {
-    if !geometry.allows(preset) || !neo_style::preset_in_category(&preset.id, category_id) {
+    if !geometry.allows(preset) || !neo_style::preset_in_subcategory(&preset.id, category_id, subcategory_id)
+    {
         return false;
     }
     if query.is_empty() {
@@ -311,7 +382,7 @@ fn visible_preset_groups<'a>(
     let mut counts: Vec<usize> = vec![0; categories.len()];
     let schema = neo_style::schema_presets();
     let mut tally = |preset: &neo_style::SchemaPreset| {
-        if !preset_list_hit(preset, geometry, "", query, zh, categories) {
+        if !preset_list_hit(preset, geometry, "", "", query, zh, categories) {
             return;
         }
         let Some(group) = neo_style::categories_for_preset(&preset.id).first().copied() else {

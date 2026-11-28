@@ -416,10 +416,14 @@ pub struct TagsEditor {
     preset_search: String,
     /// Current preset category id; empty means all categories.
     preset_category: String,
+    /// Current preset subcategory id (`amenity/restaurant`); empty means all subcategories.
+    preset_subcategory: String,
     /// Once the user picks a group manually, the editor stops following the match result.
     preset_pinned: bool,
     /// Currently picking a group inside the same list (no separate dropdown).
     preset_picking: bool,
+    /// Currently picking a subcategory inside the same list.
+    preset_sub_picking: bool,
     /// Role used when adding relation members.
     relation_role: String,
     /// Member role being edited: (relation, index, buffer).
@@ -461,8 +465,10 @@ impl TagsEditor {
         self.synced_version = None;
         self.preset_search.clear();
         self.preset_category.clear();
+        self.preset_subcategory.clear();
         self.preset_pinned = false;
         self.preset_picking = false;
+        self.preset_sub_picking = false;
         self.member_role_edit = None;
         self.pending = None;
     }
@@ -486,8 +492,10 @@ impl TagsEditor {
         self.rows = rows.to_vec();
         if targets_changed {
             self.preset_category.clear();
+            self.preset_subcategory.clear();
             self.preset_pinned = false;
             self.preset_picking = false;
+            self.preset_sub_picking = false;
         }
         for draft in drafts {
             let keep = !draft.key.trim().is_empty()

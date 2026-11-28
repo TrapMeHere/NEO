@@ -32,9 +32,10 @@ use neo_core::Sym;
 
 pub mod schema;
 pub use schema::{
-    PresetCategory, PresetGeometryFilter, SchemaPreset, best_preset_for_tags, categories_for_preset,
-    nsi_package_version, preset_categories, preset_in_category, preset_match_score, schema_package_version,
-    schema_preset, schema_presets, suggestion_presets,
+    PresetCategory, PresetGeometryFilter, PresetSubcategory, SchemaPreset, best_preset_for_tags,
+    categories_for_preset, nsi_package_version, preset_categories, preset_in_category, preset_in_subcategory,
+    preset_match_score, preset_subcategory_of, schema_package_version, schema_preset, schema_presets,
+    suggestion_presets,
 };
 
 /// Tag keys used by styles (interned and injected by the caller).
