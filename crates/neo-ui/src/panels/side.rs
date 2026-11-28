@@ -228,7 +228,20 @@ pub fn right_side_panel(
             }
 
             // ---- Relations: when a relation is selected, edit its own members; all relations are listed below ----
-            section_header(ui, ph::TREE_STRUCTURE, t("panel.relations"), |_| {});
+            section_header(ui, ph::TREE_STRUCTURE, t("panel.relations"), |ui| {
+                let edited = relation_being_edited(selection, selection_list);
+                if header_action(ui, ph::TRASH, t("relation.delete")).clicked()
+                    && let Some(id) = edited
+                {
+                    actions.relation_delete = Some(id);
+                }
+                if header_action(ui, ph::PENCIL_SIMPLE, t("relation.edit")).clicked() {
+                    actions.relation_edit = true;
+                }
+                if header_action(ui, ph::PLUS, t("relation.new")).clicked() {
+                    actions.relation_new = true;
+                }
+            });
             if let Some(relation) = relation_being_edited(selection, selection_list) {
                 relation_members_editor(ui, actions, data, relation, selection_list, tags_editor);
             }
@@ -513,7 +526,7 @@ fn relation_being_edited(
 }
 
 /// A relation's own members (add/remove, reorder, change role). Not placed in the tag panel.
-fn relation_members_editor(
+pub(super) fn relation_members_editor(
     ui: &mut Ui,
     actions: &mut UiActions,
     data: &DataSet,
@@ -607,7 +620,10 @@ fn relation_members_editor(
     });
 }
 
-fn relation_name(data: &DataSet, handle: neo_core::Handle<neo_store::RelationSlot>) -> Option<String> {
+pub(super) fn relation_name(
+    data: &DataSet,
+    handle: neo_core::Handle<neo_store::RelationSlot>,
+) -> Option<String> {
     let view = data.relation_view(handle)?;
     view.tag_pairs
         .iter()

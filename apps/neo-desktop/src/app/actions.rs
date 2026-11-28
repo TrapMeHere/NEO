@@ -974,6 +974,48 @@ impl NeoApp {
                 }
             }
         }
+        // ---- 关系：新建 / 打开管理窗口 / 删除 / 应用标签 ----
+        if actions.relation_new {
+            self.create_relation();
+        }
+        if actions.relation_edit {
+            let selected = self
+                .editor
+                .selection()
+                .relations()
+                .iter()
+                .next()
+                .copied()
+                .or_else(|| match self.selection_target() {
+                    Some((ObjectKind::Relation, id)) => Some(id),
+                    _ => None,
+                });
+            match selected {
+                Some(relation) => {
+                    self.relation_editor.open_at(relation);
+                    self.show_relation = true;
+                }
+                None => self.status = t("app.error.no_selection").into(),
+            }
+        }
+        if let Some(relation) = actions.relation_delete {
+            self.delete_relation(relation);
+        }
+        if let Some((relation, tags)) = actions.relation_apply_tags {
+            match self.editor.execute(Box::new(neo_editor::SetTags::new(
+                ObjectKind::Relation,
+                relation,
+                tags,
+            ))) {
+                Ok(()) => {
+                    self.scene = None;
+                    self.status = t("status.tags_applied").to_owned();
+                    // 让窗口下一帧从数据重新载入，避免显示未落库的草稿。
+                    self.relation_editor.open_at(relation);
+                }
+                Err(err) => self.status = err.to_string(),
+            }
+        }
         if actions.delete_selected {
             let targets = self.selection_items();
             if targets.is_empty() {

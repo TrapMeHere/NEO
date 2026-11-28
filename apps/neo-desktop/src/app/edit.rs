@@ -301,6 +301,62 @@ impl NeoApp {
         self.apply_tool(effect);
     }
 
+    /// 新建一条 relation：把当前选择作为成员（角色沿用标签面板里的"成员角色"），空标签。
+    ///
+    /// 新建后立刻选中它并打开关系管理窗口，用户可以直接补 `type=*` 和角色。
+    pub(super) fn create_relation(&mut self) {
+        let role = self.tags.relation_role().to_owned();
+        let mut members: Vec<RelationMemberSpec> = Vec::new();
+        for item in self.selection_items() {
+            let Some(kind) = kind_from_name(item.kind) else {
+                continue;
+            };
+            let id = ObjectId(item.id);
+            if members
+                .iter()
+                .any(|member| member.kind == kind && member.id == id)
+            {
+                continue;
+            }
+            members.push(RelationMemberSpec {
+                kind,
+                id,
+                role: role.clone(),
+            });
+        }
+        let relation = self.editor.next_local_id();
+        let mut cmd = AddRelation::new(members, Vec::new());
+        cmd.id = Some(relation);
+        match self.editor.execute(Box::new(cmd)) {
+            Ok(()) => {
+                self.editor
+                    .selection_mut()
+                    .select_only(ObjectKind::Relation, relation);
+                self.relation_editor.open_at(relation);
+                self.show_relation = true;
+                self.scene = None;
+                self.status = t("status.relation_created").to_owned();
+            }
+            Err(err) => self.status = err.to_string(),
+        }
+    }
+
+    /// 删除一条 relation：交给级联规划器，把它从父关系成员里一并摘掉。
+    pub(super) fn delete_relation(&mut self, relation: ObjectId) {
+        match neo_editor::plan_delete(&mut self.editor, &[(ObjectKind::Relation, relation)]) {
+            Ok(plan) => match self.editor.execute_batch(plan.commands) {
+                Ok(()) => {
+                    self.editor.selection_mut().remove(ObjectKind::Relation, relation);
+                    self.relation_editor.forget(relation);
+                    self.scene = None;
+                    self.status = t("status.relation_deleted").to_owned();
+                }
+                Err(err) => self.status = err.to_string(),
+            },
+            Err(err) => self.status = err.to_string(),
+        }
+    }
+
     pub(super) fn collect_selection_nodes(&self) -> Vec<(ObjectId, LatLon)> {
         let mut nodes: Vec<(ObjectId, LatLon)> = Vec::new();
         let mut seen = std::collections::BTreeSet::new();

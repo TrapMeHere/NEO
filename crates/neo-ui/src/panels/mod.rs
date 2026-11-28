@@ -22,6 +22,7 @@ mod imagery;
 mod notes;
 mod plugins;
 mod presets;
+mod relation;
 mod search;
 mod settings;
 mod side;
@@ -35,6 +36,7 @@ pub use imagery::{ImageryUiState, imagery_window};
 pub use notes::{NoteCommentView, NoteView, NotesUiState, notes_window};
 pub use plugins::{PluginUiState, PluginView, plugins_window};
 pub use presets::{ecosystem_window, help_window};
+pub use relation::{RelationEditorState, relation_window};
 pub use search::{SearchHit, SearchUiState, search_window};
 pub use settings::{AccountView, SHORTCUT_ACTIONS, SettingsTab, SettingsUiState, settings_window};
 pub use side::{ValidationItem, ValidationView, layer_info_window, right_side_panel, status_bar};
@@ -278,6 +280,14 @@ pub struct UiActions {
     pub oauth_remove: Option<String>,
     /// Relation member edit (add/remove/reorder/change roles).
     pub relation_member_edit: Option<RelationMemberEdit>,
+    /// Create a new relation from the current selection.
+    pub relation_new: bool,
+    /// Open the relation manager for the selected relation.
+    pub relation_edit: bool,
+    /// Delete this relation (cascades to its parents' member lists).
+    pub relation_delete: Option<ObjectId>,
+    /// Replace a relation's tags.
+    pub relation_apply_tags: Option<(ObjectId, Vec<(String, String)>)>,
     /// Open/close the search window.
     pub toggle_search: bool,
     /// Open/close the Notes window.

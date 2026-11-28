@@ -66,6 +66,8 @@ impl NeoApp {
             notes_rx: None,
             show_plugins: false,
             plugins: neo_ui::PluginUiState::default(),
+            show_relation: false,
+            relation_editor: neo_ui::RelationEditorState::default(),
             plugin_host: None,
             enabled_plugins: std::collections::HashSet::new(),
             parked_layers: Vec::new(),

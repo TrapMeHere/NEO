@@ -442,6 +442,9 @@ pub struct NeoApp {
     notes_rx: Option<Receiver<Result<NotesOutcome, String>>>,
     show_plugins: bool,
     plugins: neo_ui::PluginUiState,
+    /// 关系管理窗口。
+    show_relation: bool,
+    relation_editor: neo_ui::RelationEditorState,
     plugin_host: Option<neo_plugin::PluginHost>,
     enabled_plugins: std::collections::HashSet<String>,
     parked_layers: Vec<ParkedLayer>,
@@ -755,6 +758,15 @@ impl eframe::App for NeoApp {
         );
         neo_ui::notes_window(&ctx, &mut actions, &mut self.show_notes, &mut self.notes);
         neo_ui::plugins_window(&ctx, &mut actions, &mut self.show_plugins, &mut self.plugins);
+        neo_ui::relation_window(
+            &ctx,
+            &mut actions,
+            &mut self.show_relation,
+            &mut self.relation_editor,
+            self.editor.data(),
+            &selection_list,
+            &mut self.tags,
+        );
         neo_ui::imagery_window(
             &ctx,
             &mut actions,
