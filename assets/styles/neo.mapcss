@@ -6,6 +6,20 @@ node {
     color: #f2f2f2;
 }
 
+/* 路堤/路堑：作为独立要素（man_made=embankment/cutting）时给出本体线；
+   与道路/水系组合时，后面更靠后的分类规则会覆盖颜色与线宽，只保留坡侧符号。
+   路堤是金色“梯状坡面”（刻线 + 外缘坡脚线），路堑是砖红“梳状齿线”。
+   这两条必须排在道路分类规则之前：MapCSS 无 specificity，后匹配的规则覆盖先匹配的。 */
+way[man_made=embankment] {
+    color: #d8b878;
+    width: 1.4;
+}
+
+way[man_made=cutting] {
+    color: #c6604a;
+    width: 1.4;
+}
+
 way[highway] {
     color: #d0d0d0;
     width: 1.6;
@@ -119,36 +133,18 @@ way[railway] {
 }
 
 /* ---- 桥梁 / 隧道 / 路堤 / 路堑 / 过水路面 ----
-   结构物的轮廓（桥梁实线外框、隧道虚线外框、过水路面水面）由内置结构样式绘制，
-   这里只调线本身的颜色/宽度；`casing-*` 声明可覆盖结构样式给出的默认轮廓。 */
+   原则：结构物只**叠加**符号，不改写本体样式 —— 桥/隧道里的 primary 仍然是 primary 的
+   颜色与线宽，路堤/路堑只是多出坡侧刻线，过水路面只是多一层水面。
+   结构轮廓（桥梁实线外框、隧道虚线外框、过水路面水面）由内置结构样式绘制，
+   `casing-*` 声明可覆盖它给出的默认轮廓。
 
-/* 桥面比普通路亮一档；轮廓画在下面，桥按 layer+1 压在交叉路之上。 */
-way[bridge=yes],
-way[bridge=viaduct],
-way[bridge=aqueduct],
-way[bridge=boardwalk] {
-    color: #f4f4f4;
-}
+   注意 MapCSS 没有 specificity，后匹配的规则覆盖先匹配的；所以"本体优先"要求
+   结构规则写在分类规则之前 —— 路堤/路堑的本体线规则因此放在文件开头。 */
 
-/* 过水路面：路面本身用水色虚线，外加一层半透明水面轮廓。 */
-way[ford],
-way[highway=ford] {
-    color: #4fa4dc;
-    dashes: 4, 3;
-    text-color: #bfe4ff;
-}
+/* 桥梁：不改线本身，桥面沿用所在道路的等级色/线宽，结构感由内置实线外框表达。
+   桥默认 layer+1，压在交叉路之上（由 neo-style 的 layer bias 决定）。 */
 
-/* 路堤/路堑：单独的坡线用不同色相；跟道路组合时保留道路分类色，只加坡侧符号。
-   路堤是金色“梯状坡面”（刻线 + 外缘坡脚线），路堑是砖红“梳状齿线”。 */
-way[man_made=embankment] {
-    color: #d8b878;
-    width: 1.4;
-}
-
-way[man_made=cutting] {
-    color: #c6604a;
-    width: 1.4;
-}
+/* 过水路面：不改线本身，路面沿用所在道路的样式，水面由内置的半透明水色轮廓表达。 */
 
 way[waterway] {
     color: #6aaee0;

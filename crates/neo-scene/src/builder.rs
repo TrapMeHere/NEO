@@ -1388,6 +1388,64 @@ mod tests {
             .any(|vertex| vertex.color == want)
     }
 
+    /// 主线条带用到的全部颜色。
+    fn stroke_colors(frame: &SceneFrame) -> std::collections::BTreeSet<[u8; 4]> {
+        frame
+            .batches
+            .iter()
+            .filter(|batch| batch.kind == BatchKind::Stroke)
+            .flat_map(|batch| batch.vertices.iter().map(|vertex| vertex.color))
+            .collect()
+    }
+
+    /// 结构物只**叠加**符号：桥/隧道/过水路面/路堤/路堑都不能改写本体道路的样子。
+    #[test]
+    fn structures_keep_the_underlying_road_style() {
+        let plain = |tags: &[(&str, &str)]| stroke_colors(&scene_for(&[(0.0, tags)]));
+
+        let primary = plain(&[("highway", "primary")]);
+        // 前提校验：颜色来自默认样式表 `neo.mapcss`（primary = #f0b45a）。样式表解析失败时
+        // `SceneBuilder` 会静默退回内置调色板，那样下面的断言就失去意义了。
+        assert_eq!(
+            primary,
+            std::collections::BTreeSet::from([[240, 180, 90, 255]]),
+            "默认样式表未生效"
+        );
+        for extra in [
+            [("bridge", "yes")],
+            [("tunnel", "yes")],
+            [("embankment", "yes")],
+            [("cutting", "yes")],
+            [("ford", "yes")],
+        ] {
+            let mut tags = vec![("highway", "primary")];
+            tags.extend_from_slice(&extra);
+            let with_structure = stroke_colors(&scene_for(&[(0.0, &tags)]));
+            assert!(
+                primary.is_subset(&with_structure),
+                "{extra:?} 让道路本体颜色丢失了：{with_structure:?} 不含 {primary:?}"
+            );
+        }
+
+        // 路堤/路堑还要额外画出坡侧刻线（不是替代道路，而是加一层）。
+        let embankment = stroke_colors(&scene_for(&[(
+            0.0,
+            &[("highway", "primary"), ("embankment", "yes")],
+        )]));
+        assert!(embankment.contains(&Colors::default().embankment));
+        let cutting = stroke_colors(&scene_for(&[(
+            0.0,
+            &[("highway", "primary"), ("cutting", "yes")],
+        )]));
+        assert!(cutting.contains(&Colors::default().cutting));
+
+        // 过水路面仍保留居住区道路的本体色，同时多一层水面轮廓。
+        let residential = plain(&[("highway", "residential")]);
+        let ford = scene_for(&[(0.0, &[("highway", "residential"), ("ford", "yes")])]);
+        assert!(residential.is_subset(&stroke_colors(&ford)));
+        assert!(ford.batches.iter().any(|batch| batch.kind == BatchKind::Casing));
+    }
+
     #[test]
     fn embankment_and_cutting_use_distinct_slope_symbols() {
         let plain = scene_for(&[(0.0, &[])]);
