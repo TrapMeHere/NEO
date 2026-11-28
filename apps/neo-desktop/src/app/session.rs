@@ -46,7 +46,10 @@ impl NeoApp {
         // Copy/read of the whole journal + the SQLite write go to the background, avoiding IO on the UI thread
         // that would slow down as the journal grows.
         std::thread::spawn(move || {
-            let _ = std::fs::create_dir_all(&dir);
+            if let Err(err) = std::fs::create_dir_all(&dir) {
+                // 自动保存目录建不出来 = 这份工作副本不会被备份，必须留痕。
+                tracing::warn!(dir = %dir.display(), error = %err, "自动保存目录创建失败，备份不可用");
+            }
             let mut entries: Vec<String> = std::fs::read_dir(&dir)
                 .map(|iter| {
                     iter.flatten()
@@ -67,19 +70,45 @@ impl NeoApp {
                 .unwrap_or(0)
                 + 1;
             let target = dir.join(format!("neo-{next:04}.jsonl"));
-            if std::fs::copy(&journal, &target).is_ok() {
-                entries.push(format!("neo-{next:04}.jsonl"));
-                while entries.len() > AUTOSAVE_KEEP {
-                    let oldest = entries.remove(0);
-                    let _ = std::fs::remove_file(dir.join(oldest));
-                }
-                if let Ok(bytes) = std::fs::read(&journal) {
-                    let db = dir.join("neo-snapshots.sqlite");
-                    if let Ok(store) = SnapshotStore::open(&db) {
-                        let _ =
-                            store.record(&format!("autosave #{next}"), &bytes, counts.0, counts.1, counts.2);
-                        let _ = store.prune(10);
+            match std::fs::copy(&journal, &target) {
+                Ok(_) => {
+                    entries.push(format!("neo-{next:04}.jsonl"));
+                    while entries.len() > AUTOSAVE_KEEP {
+                        let oldest = entries.remove(0);
+                        if let Err(err) = std::fs::remove_file(dir.join(oldest)) {
+                            tracing::warn!(error = %err, "旧自动保存删除失败");
+                        }
                     }
+                    if let Ok(bytes) = std::fs::read(&journal) {
+                        let db = dir.join("neo-snapshots.sqlite");
+                        match SnapshotStore::open(&db) {
+                            Ok(store) => {
+                                if let Err(err) = store.record(
+                                    &format!("autosave #{next}"),
+                                    &bytes,
+                                    counts.0,
+                                    counts.1,
+                                    counts.2,
+                                ) {
+                                    tracing::warn!(error = %err, "自动保存快照写入失败");
+                                }
+                                if let Err(err) = store.prune(10) {
+                                    tracing::warn!(error = %err, "自动保存快照清理失败");
+                                }
+                            }
+                            Err(err) => {
+                                tracing::warn!(db = %db.display(), error = %err, "快照库打开失败，仅保留日志副本");
+                            }
+                        }
+                    }
+                }
+                Err(err) => {
+                    tracing::warn!(
+                        journal = %journal.display(),
+                        target = %target.display(),
+                        error = %err,
+                        "自动保存拷贝失败，本次未备份"
+                    );
                 }
             }
             busy.store(false, Ordering::Release);

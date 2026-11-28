@@ -599,7 +599,14 @@ impl Editor {
                 referrers: &self.referrers,
                 referrers_dirty: &mut self.referrers_dirty,
             };
-            let _ = cmd.undo(&mut ctx);
+            if let Err(undo_err) = cmd.undo(&mut ctx) {
+                // 回滚失败意味着数据可能停在半改状态；错误照常返回给调用方，但必须留痕。
+                tracing::warn!(
+                    error = %undo_err,
+                    cause = %err,
+                    "命令执行失败且回滚失败，数据可能处于半修改状态"
+                );
+            }
             self.data.changes = changes_before;
             return Err(err);
         }
@@ -643,7 +650,14 @@ impl Editor {
                     referrers: &self.referrers,
                     referrers_dirty: &mut self.referrers_dirty,
                 };
-                let _ = cmds[idx].undo(&mut ctx);
+                if let Err(undo_err) = cmds[idx].undo(&mut ctx) {
+                    tracing::warn!(
+                        error = %undo_err,
+                        cause = %err,
+                        index = idx,
+                        "批内命令执行失败且自身回滚失败，数据可能处于半修改状态"
+                    );
+                }
                 self.rollback_batch(&mut cmds, idx, changes_before);
                 return Err(err);
             }

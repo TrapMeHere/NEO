@@ -361,13 +361,13 @@ fn decode_presets(bytes: &[u8], expect_kind: u16, suggestion: bool) -> Option<De
 
 fn load_catalog() -> Catalog {
     let Some(bytes) = assets::read_asset("presets/schema.neo") else {
-        eprintln!(
-            "neo-style: presets/schema.neo not found; preset list is empty. Run `npm ci` and `node scripts/build-presets.mjs`, or set NEO_ASSET_DIR."
+        tracing::warn!(
+            "presets/schema.neo not found; preset list is empty. Run `npm ci` and `node scripts/build-presets.mjs`, or set NEO_ASSET_DIR."
         );
         return empty_catalog();
     };
     let Some(decoded) = decode_presets(&bytes, KIND_SCHEMA, false) else {
-        eprintln!("neo-style: schema.neo is not a readable preset file");
+        tracing::warn!("schema.neo is not a readable preset file; preset list is empty");
         return empty_catalog();
     };
     let (categories, membership) = build_categories(&decoded.presets);
@@ -384,8 +384,8 @@ fn load_catalog() -> Catalog {
 
 fn load_suggestions() -> SuggestionSet {
     let Some(bytes) = assets::read_asset("presets/suggestions.neo") else {
-        eprintln!(
-            "neo-style: presets/suggestions.neo not found; brand suggestions are empty. Run `node scripts/build-presets.mjs`."
+        tracing::warn!(
+            "presets/suggestions.neo not found; brand suggestions are empty. Run `node scripts/build-presets.mjs`."
         );
         return SuggestionSet {
             rows: Vec::new(),
@@ -393,7 +393,7 @@ fn load_suggestions() -> SuggestionSet {
         };
     };
     let Some(decoded) = decode_presets(&bytes, KIND_SUGGESTIONS, true) else {
-        eprintln!("neo-style: suggestions.neo is not a readable preset file");
+        tracing::warn!("suggestions.neo is not a readable preset file; brand suggestions are empty");
         return SuggestionSet {
             rows: Vec::new(),
             match_index: HashMap::new(),

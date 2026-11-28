@@ -648,8 +648,9 @@ impl NeoApp {
     pub(super) fn account_logout(&mut self) {
         if let Some(sidecar) = &self.sync_sidecar
             && let Ok(mut guard) = sidecar.lock()
+            && let Err(err) = guard.call(SyncRequest::ClearCurrent)
         {
-            let _ = guard.call(SyncRequest::ClearCurrent);
+            tracing::warn!(error = %err, "同步旁路：清除当前账户失败");
         }
         self.refresh_accounts_from_sidecar();
         self.settings.login_status = t("settings.account.logged_out").to_owned();
@@ -658,8 +659,9 @@ impl NeoApp {
     pub(super) fn account_select(&mut self, id: &str) {
         if let Some(sidecar) = &self.sync_sidecar
             && let Ok(mut guard) = sidecar.lock()
+            && let Err(err) = guard.call(SyncRequest::SelectAccount { id: id.to_owned() })
         {
-            let _ = guard.call(SyncRequest::SelectAccount { id: id.to_owned() });
+            tracing::warn!(error = %err, account = id, "同步旁路：切换账户失败");
         }
         self.refresh_accounts_from_sidecar();
         let name = self
@@ -682,8 +684,9 @@ impl NeoApp {
             .unwrap_or_default();
         if let Some(sidecar) = &self.sync_sidecar
             && let Ok(mut guard) = sidecar.lock()
+            && let Err(err) = guard.call(SyncRequest::RemoveAccount { id: id.to_owned() })
         {
-            let _ = guard.call(SyncRequest::RemoveAccount { id: id.to_owned() });
+            tracing::warn!(error = %err, account = id, "同步旁路：删除账户失败");
         }
         self.refresh_accounts_from_sidecar();
         self.settings.login_status = tf("settings.account.removed", &[("name", &name)]);
@@ -724,11 +727,12 @@ impl NeoApp {
         }
         if let Some(sidecar) = &self.sync_sidecar
             && let Ok(mut guard) = sidecar.lock()
-        {
-            let _ = guard.call(SyncRequest::SaveSettings {
+            && let Err(err) = guard.call(SyncRequest::SaveSettings {
                 client_id: self.settings.client_id.clone(),
                 redirect_uri: self.settings.redirect_uri.clone(),
-            });
+            })
+        {
+            tracing::warn!(error = %err, "同步旁路：保存 OAuth 设置失败");
         }
         self.sidecar_client_id = self.settings.client_id.clone();
         self.sidecar_redirect_uri = self.settings.redirect_uri.clone();

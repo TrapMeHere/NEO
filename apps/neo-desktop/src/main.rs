@@ -117,9 +117,13 @@ fn main() -> eframe::Result {
 
 /// Decode the window icon from the built-in PNG.
 fn load_window_icon() -> Option<egui::IconData> {
-    let image = image::load_from_memory(include_bytes!("../../../assets/neo-icon.png"))
-        .ok()?
-        .to_rgba8();
+    let image = match image::load_from_memory(include_bytes!("../../../assets/neo-icon.png")) {
+        Ok(image) => image.to_rgba8(),
+        Err(err) => {
+            tracing::warn!(error = %err, "窗口图标解码失败，改用默认图标");
+            return None;
+        }
+    };
     let (width, height) = image.dimensions();
     Some(egui::IconData {
         rgba: image.into_raw(),

@@ -208,10 +208,23 @@ fn saved_camera(state: &AppState, viewport: [u32; 2]) -> Option<Camera> {
 }
 
 fn load_state() -> AppState {
-    std::fs::read_to_string(state_path())
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default()
+    let path = state_path();
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        // 首次运行没有状态文件是正常的，不记日志。
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return AppState::default(),
+        Err(err) => {
+            tracing::warn!(path = %path.display(), error = %err, "状态文件读取失败，回退为默认设置");
+            return AppState::default();
+        }
+    };
+    match serde_json::from_str(&text) {
+        Ok(state) => state,
+        Err(err) => {
+            tracing::warn!(path = %path.display(), error = %err, "状态文件损坏，回退为默认设置");
+            AppState::default()
+        }
+    }
 }
 
 /// UI language the user explicitly selected in a previous session, if any.

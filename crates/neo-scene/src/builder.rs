@@ -195,9 +195,17 @@ impl SceneBuilder {
             railway: intern("railway"),
             area: intern("area"),
         };
-        let mapcss = MapCss::parse(include_str!("../../../assets/styles/neo.mapcss"))
-            .ok()
-            .map(|css| css.compile(|name| intern(name)));
+        // 样式表解析失败时不能静默退回内置调色板：线上表现是"整张图突然变丑"却查不到原因。
+        let mapcss = match MapCss::parse(include_str!("../../../assets/styles/neo.mapcss")) {
+            Ok(css) => Some(css.compile(|name| intern(name))),
+            Err(err) => {
+                tracing::warn!(
+                    error = %err,
+                    "neo.mapcss 解析失败，退回内置调色板（线上会表现为整张图样式变化）"
+                );
+                None
+            }
+        };
         let mut style = StyleSheet::new(Colors::default(), keys);
         if let Some(mapcss) = mapcss {
             style.set_mapcss(mapcss);

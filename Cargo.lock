@@ -2761,6 +2761,8 @@ dependencies = [
  "neo-store",
  "neo-style",
  "serde_json",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
@@ -2965,6 +2967,7 @@ dependencies = [
  "neo-style",
  "puffin",
  "rayon",
+ "tracing",
 ]
 
 [[package]]
@@ -2983,6 +2986,7 @@ version = "0.1.0"
 dependencies = [
  "neo-core",
  "serde_json",
+ "tracing",
 ]
 
 [[package]]

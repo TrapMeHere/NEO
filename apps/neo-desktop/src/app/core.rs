@@ -70,8 +70,21 @@ impl NeoApp {
             parked_layers: Vec::new(),
             show_imagery: false,
             imagery: neo_ui::ImageryUiState::default(),
-            sync_sidecar: crate::sidecar::open_sync().ok(),
-            imagery_sidecar: crate::sidecar::open_imagery().ok(),
+            // 旁路启动失败不能让功能静默消失：登录/上传或瓦片下载会"点了没反应"。
+            sync_sidecar: match crate::sidecar::open_sync() {
+                Ok(sidecar) => Some(sidecar),
+                Err(err) => {
+                    tracing::warn!(error = %err, "同步旁路启动失败：登录/上下传不可用");
+                    None
+                }
+            },
+            imagery_sidecar: match crate::sidecar::open_imagery() {
+                Ok(sidecar) => Some(sidecar),
+                Err(err) => {
+                    tracing::warn!(error = %err, "影像旁路启动失败：瓦片下载不可用");
+                    None
+                }
+            },
             account_current: None,
             oauth_pending: false,
             sidecar_client_id: String::new(),

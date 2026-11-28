@@ -7,6 +7,13 @@ use std::process::ExitCode;
 use neo_cli::{check_update, imagery_example, open_path, open_synth, presets_markdown, scene_bench};
 
 fn main() -> ExitCode {
+    // 库里的告警（样式表解析失败、预设缺失等）走 tracing；CLI 没有订户就什么也看不到。
+    let filter = tracing_subscriber::EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("warn"));
+    tracing_subscriber::fmt()
+        .with_env_filter(filter)
+        .with_target(false)
+        .init();
     let mut args = env::args().skip(1);
     let cmd = args.next().unwrap_or_else(|| "help".into());
     let result = match cmd.as_str() {
