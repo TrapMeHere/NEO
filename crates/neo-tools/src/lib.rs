@@ -21,7 +21,7 @@ use neo_geo::{SnapHit, SnapTarget};
 
 pub use geom::{
     ParallelGeometry, ParallelMode, ToolEffect, ToolNote, align_selected_nodes, distribute_selected_nodes,
-    extrude_selected_way, join_selected_areas, merge_selected_nodes, mirror_selected_nodes, move_node_onto_way,
+    join_selected_areas, merge_selected_nodes, mirror_selected_nodes, move_node_onto_way,
     orthogonalize_selected, parallel_apply, parallel_geometry_at, unglue_selected_nodes,
 };
 pub use neo_geo::{SnapHit as DrawSnapHit, SnapTarget as DrawSnapTarget};

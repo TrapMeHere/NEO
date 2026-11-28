@@ -46,7 +46,7 @@ Legend: ✅ done; 🟡 partial; ❌ missing; — out of scope.
 | Edit | Simplify way | ✅ | — | ✅ | RDP, tolerance in screen pixels |
 | Edit | Glue nodes | ✅ | ✅ | ✅ | New this round; way/relation references migrate in sync |
 | Edit | Copy/paste/duplicate | ✅ | ✅ | ✅ | New this round; cross-document string clipboard |
-| Edit | Orthogonalize/align/distribute/mirror | ✅ | 🟡 | ✅ | Align/distribute/mirror/unglue/parallel/orthogonalize; join areas/extrude missing |
+| Edit | Orthogonalize/align/distribute/mirror | ✅ | 🟡 | ✅ | Align/distribute/mirror/unglue/parallel/orthogonalize; join areas missing (extrude removed) |
 | Edit | Unglue/parallel way | ✅ | — | ✅ | Implemented this round |
 | Edit | Polygon assembly/multipolygon relations | 🟡 | 🟡 | ✅ | multipolygon outer/inner + earcut holes; unclosed members are not stitched |
 | Edit | Relation member add/remove/order/role | ✅ | ✅ | ✅ | New this round; no manual merge |
@@ -111,8 +111,8 @@ Legend: ✅ done; 🟡 partial; ❌ missing; — out of scope.
    (take remote positions/nodes/members, keep local tags) + "keep local" are implemented; per-field
    checkboxes are still missing.
 5. **Orthogonalize/align/distribute/mirror**: align, evenly distribute, mirror horizontally/vertically,
-   unglue, and parallel copy are implemented; JOSM's orthogonalize / join areas / extrude / move node
-   onto way are still missing.
+   unglue, and parallel copy are implemented; JOSM's orthogonalize / join areas / move node onto way
+   are still missing (building extrusion was removed, see P2-15).
 6. **multipolygon assembly and holes**: outer/inner members of `type=multipolygon/boundary` are
    assembled and holes are really carved out with earcut; unclosed members are not automatically
    stitched for now.
@@ -136,8 +136,10 @@ Legend: ✅ done; 🟡 partial; ❌ missing; — out of scope.
 
 ### P2: expert/long tail
 
-15. Parallel way, follow line, extrude, join areas, unglue, move node onto way (parallel, unglue,
-    orthogonalize, join areas, move onto, extrude are implemented; follow line is still missing).
+15. Parallel way, follow line, join areas, unglue, move node onto way (parallel, unglue,
+    orthogonalize, join areas, move onto are implemented; follow line is still missing).
+    The old "extrude building outline" command was removed: it only made sense for open lines and
+    produced self-intersecting geometry for closed faces.
 16. Custom shortcuts/preset editing/style editor (the settings window has been expanded to pages for
     general/edit/validation/network/storage etc.).
 17. Incremental validation of large files, LOD caching, GPU chunking.

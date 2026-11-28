@@ -438,13 +438,6 @@ pub fn menu_bar(ui: &mut Ui, actions: &mut UiActions, state: UiState<'_>, lat: f
                 .clicked()
             {
                 actions.parallel_way = true;
-                ui.close();
-            }
-            if ui
-                .button(format!("{} {}", ph::BUILDING, t("menu.tools.extrude")))
-                .clicked()
-            {
-                actions.extrude = true;
                 actions.parallel_way_move = ui.input(|input| input.modifiers.shift);
                 ui.close();
             }

@@ -43,7 +43,7 @@ NEO 已经覆盖"打开数据 → 选择/绘制/编辑 → 校验 → 保存/导
 | 编辑 | 简化 way | ✅ | — | ✅ | RDP，按屏幕像素容差 |
 | 编辑 | 粘合节点（glue） | ✅ | ✅ | ✅ | 本轮新增，way/relation 引用同步迁移 |
 | 编辑 | 复制/粘贴/副本 | ✅ | ✅ | ✅ | 本轮新增，跨文档字符串剪贴板 |
-| 编辑 | 正交化/对齐/分布/镜像 | ✅ | 🟡 | ✅ | 对齐/分布/镜像/解粘/平行/正交化；join areas/extrude 缺 |
+| 编辑 | 正交化/对齐/分布/镜像 | ✅ | 🟡 | ✅ | 对齐/分布/镜像/解粘/平行/正交化；join areas 缺（挤出已移除） |
 | 编辑 | 解粘（unglue）/平行 way | ✅ | — | ✅ | 本轮实现 |
 | 编辑 | 多边形组合/多面关系 | 🟡 | 🟡 | ✅ | multipolygon outer/inner + earcut 洞；未闭合成员不拼接 |
 | 编辑 | 关系成员增删/排序/角色 | ✅ | ✅ | ✅ | 本轮新增；无手合并 |
@@ -104,7 +104,7 @@ NEO 已经覆盖"打开数据 → 选择/绘制/编辑 → 校验 → 保存/导
 4. **冲突逐字段手合并**：已实现逐对象“采用远端”“合并标签”“合并几何”（采用远端位置/
    节点/成员、保留本地标签）+“保留本地”；单字段勾选仍未做。
 5. **正交化/对齐/分布/镜像**：对齐、等距分布、水平/垂直镜像、解粘、平行复制已实现；
-   JOSM 的 orthogonalize / join areas / extrude / move node onto way 仍缺。
+   JOSM 的 orthogonalize / join areas / move node onto way 仍缺（挤出建筑轮廓已移除，见 §P2-15）。
 6. **multipolygon 组装与洞**：`type=multipolygon/boundary` 的 outer/inner 成员已组装，
    洞用 earcut 真正挖掉；未闭合成员暂不自动拼接。
 
@@ -124,8 +124,9 @@ NEO 已经覆盖"打开数据 → 选择/绘制/编辑 → 校验 → 保存/导
 
 ### P2：专家/长尾
 
-15. 平行 way、follow line、extrude、join areas、unglue、move node onto way
-    （平行、解粘、正交化、join areas、move onto、extrude 已实现；follow line 仍缺）。
+15. 平行 way、follow line、join areas、unglue、move node onto way
+    （平行、解粘、正交化、join areas、move onto 已实现；follow line 仍缺）。
+    原「挤出建筑轮廓」已移除：它只对开放线成立，对闭合面会产出自交数据。
 16. 自定义快捷键/预设编辑/样式编辑器（设置窗口已扩为常规/编辑/校验/网络/存储等页）。
 17. 大文件增量校验、LOD 缓存、GPU 分块。
 18. 10M 内存压缩（arena compact、tag 去重、索引去重）。

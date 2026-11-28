@@ -67,7 +67,6 @@ impl NeoApp {
             actions.orthogonalize = false;
             actions.join_areas = false;
             actions.move_node_onto_way = false;
-            actions.extrude = false;
             actions.delete_selected = false;
             actions.run_validation = false;
         }
@@ -1140,9 +1139,6 @@ impl NeoApp {
         }
         if actions.move_node_onto_way {
             self.move_node_onto_way();
-        }
-        if actions.extrude {
-            self.extrude_selected_way();
         }
         if actions.reverse_way
             && let Some((ObjectKind::Way, way)) = self.selection_target()

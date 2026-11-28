@@ -230,8 +230,6 @@ pub struct UiActions {
     pub join_areas: bool,
     /// Move the selected nodes onto the selected way and join them.
     pub move_node_onto_way: bool,
-    /// Extrude the selected way into a closed building outline.
-    pub extrude: bool,
     /// Open the Phase 5 plugins / imagery / preset override windows.
     pub toggle_ecosystem: bool,
     /// Delete the selected objects.

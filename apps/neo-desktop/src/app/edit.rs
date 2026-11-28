@@ -301,11 +301,6 @@ impl NeoApp {
         self.apply_tool(effect);
     }
 
-    pub(super) fn extrude_selected_way(&mut self) {
-        let effect = neo_tools::extrude_selected_way(&mut self.editor);
-        self.apply_tool(effect);
-    }
-
     pub(super) fn collect_selection_nodes(&self) -> Vec<(ObjectId, LatLon)> {
         let mut nodes: Vec<(ObjectId, LatLon)> = Vec::new();
         let mut seen = std::collections::BTreeSet::new();
