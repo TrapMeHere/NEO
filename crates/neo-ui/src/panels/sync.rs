@@ -94,10 +94,7 @@ pub fn sync_window(
                             .size(11.5)
                             .color(Color32::from_rgb(190, 220, 180)),
                     );
-                    ui.hyperlink_to(
-                        RichText::new(url).size(11.5),
-                        url,
-                    );
+                    ui.hyperlink_to(RichText::new(url).size(11.5), url);
                 });
             }
             if !conflicts.is_empty() {

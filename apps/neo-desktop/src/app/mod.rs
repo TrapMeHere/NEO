@@ -744,10 +744,7 @@ impl eframe::App for NeoApp {
         }
         neo_ui::export_window(&ctx, &mut actions, &mut self.show_export, &mut self.export_state);
         let has_pending_changes = self.editor.data().has_pending_changes();
-        let sync_changeset = self
-            .sync_changeset
-            .as_ref()
-            .map(|(id, url)| (*id, url.as_str()));
+        let sync_changeset = self.sync_changeset.as_ref().map(|(id, url)| (*id, url.as_str()));
         neo_ui::sync_window(
             &ctx,
             &mut actions,

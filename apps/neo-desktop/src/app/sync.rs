@@ -162,8 +162,7 @@ pub(super) fn changeset_browse_url(api_base: &str, id: i64) -> String {
     let base = api_base.trim().trim_end_matches('/');
     let web = if base.contains("://api.openstreetmap.org") {
         "https://www.openstreetmap.org".to_owned()
-    } else if base.contains("api06.dev.openstreetmap.org") || base.contains("apis.dev.openstreetmap.org")
-    {
+    } else if base.contains("api06.dev.openstreetmap.org") || base.contains("apis.dev.openstreetmap.org") {
         "https://master.apis.dev.openstreetmap.org".to_owned()
     } else {
         base.trim_end_matches("/api/0.6")
