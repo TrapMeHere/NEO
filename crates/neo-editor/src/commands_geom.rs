@@ -3,7 +3,7 @@
 //! Semantics follow JOSM as closely as possible (docs/13 §3.1):
 //! * Split: split a way in two at an interior node; the new way copies the original tags;
 //! * Merge: merge two endpoint-adjacent ways (all four directions handled automatically); the old way is marked deleted;
-//! * Reverse: reverse the node order and fix directional tags (`oneway=yes ↔ -1`).
+//! * Reverse: reverse the node order and fix directional tags (`*:forward`/`*:backward`, incline).
 
 use std::any::Any;
 
@@ -15,11 +15,8 @@ use crate::commands::RelationMemberSpec;
 use crate::editor::EditContext;
 use crate::journal::JournalCommand;
 
-/// Directional tag fix (the core semantics of ReverseWay).
-///
-/// Currently covers the most common rules of JOSM's `ReverseWayTagCorrector`:
-/// `oneway=yes -> -1`, `oneway=-1 -> yes`, `oneway=1 -> -1`; all other tags are left unchanged.
-/// Complete rules (turn:lanes, incline, :forward/:backward, etc.) land in stage 4.
+/// Directional tag fix for ReverseWay: `*:forward` ↔ `*:backward`, `incline=up` ↔ `down`.
+/// Leaves `oneway` unchanged.
 pub fn reverse_direction_tags(tags: &[(String, String)]) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = Vec::with_capacity(tags.len());
     let mut push_unique = |key: String, value: String| {
@@ -40,8 +37,6 @@ pub fn reverse_direction_tags(tags: &[(String, String)]) -> Vec<(String, String)
             continue;
         }
         let reversed = match (k.as_str(), v.as_str()) {
-            ("oneway", "yes" | "true" | "1") => Some("-1"),
-            ("oneway", "-1") => Some("yes"),
             ("incline", "up") => Some("down"),
             ("incline", "down") => Some("up"),
             _ => None,
@@ -455,5 +450,52 @@ impl Command for ReverseWay {
     }
     fn as_any(&self) -> &dyn Any {
         self
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::reverse_direction_tags;
+
+    #[test]
+    fn reverse_keeps_oneway_yes_and_minus_one() {
+        let tags = vec![
+            ("oneway".into(), "yes".into()),
+            ("name".into(), "Main St".into()),
+        ];
+        assert_eq!(
+            reverse_direction_tags(&tags),
+            vec![
+                ("oneway".into(), "yes".into()),
+                ("name".into(), "Main St".into()),
+            ]
+        );
+
+        let tags = vec![("oneway".into(), "-1".into())];
+        assert_eq!(
+            reverse_direction_tags(&tags),
+            vec![("oneway".into(), "-1".into())]
+        );
+
+        let tags = vec![("oneway".into(), "1".into())];
+        assert_eq!(
+            reverse_direction_tags(&tags),
+            vec![("oneway".into(), "1".into())]
+        );
+    }
+
+    #[test]
+    fn reverse_still_swaps_forward_backward_and_incline() {
+        let tags = vec![
+            ("turn:lanes:forward".into(), "left".into()),
+            ("incline".into(), "up".into()),
+        ];
+        assert_eq!(
+            reverse_direction_tags(&tags),
+            vec![
+                ("turn:lanes:backward".into(), "left".into()),
+                ("incline".into(), "down".into()),
+            ]
+        );
     }
 }
