@@ -554,6 +554,283 @@ pub fn parallel_apply(
     }
 }
 
+/// iD circularize: max chord length (m), and vertex count bounds.
+const CIRCLE_MAX_SEGMENT_M: f64 = 4.0;
+const CIRCLE_MIN_VERTICES: usize = 12;
+const CIRCLE_MAX_VERTICES: usize = 32;
+
+fn median_radius(center: WorldPoint, points: &[WorldPoint]) -> f64 {
+    let mut dists: Vec<f64> = points.iter().map(|p| p.dist(center)).collect();
+    dists.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let n = dists.len();
+    if n == 0 {
+        return 0.0;
+    }
+    if n % 2 == 1 {
+        dists[n / 2]
+    } else {
+        (dists[n / 2 - 1] + dists[n / 2]) * 0.5
+    }
+}
+
+/// Area centroid in local coordinates (WebMercator absolute values make shoelace unstable).
+fn stable_ring_centroid(points: &[WorldPoint]) -> Option<WorldPoint> {
+    if points.len() < 3 {
+        return None;
+    }
+    let origin = points[0];
+    let local: Vec<WorldPoint> = points
+        .iter()
+        .map(|p| WorldPoint::new(p.x - origin.x, p.y - origin.y))
+        .collect();
+    let mut ring = local;
+    if ring.first() != ring.last() {
+        let first = ring[0];
+        ring.push(first);
+    }
+    let local_center = neo_geo::geometry::ring_centroid(&ring)?;
+    Some(WorldPoint::new(
+        local_center.x + origin.x,
+        local_center.y + origin.y,
+    ))
+}
+
+/// Max central angle so chords stay under ~4 m (iD `getMaxAngle`).
+fn circle_max_angle(radius_m: f64) -> f64 {
+    let count = ((radius_m.max(0.0) * std::f64::consts::PI / CIRCLE_MAX_SEGMENT_M).round() as usize)
+        .saturating_mul(2)
+        .clamp(CIRCLE_MIN_VERTICES, CIRCLE_MAX_VERTICES);
+    std::f64::consts::TAU / (count.saturating_sub(1).max(1) as f64)
+}
+
+fn point_on_circle(center: WorldPoint, radius: f64, angle: f64) -> WorldPoint {
+    WorldPoint::new(
+        center.x + radius * angle.cos(),
+        center.y + radius * angle.sin(),
+    )
+}
+
+fn project_onto_circle(center: WorldPoint, radius: f64, point: WorldPoint) -> WorldPoint {
+    let dx = point.x - center.x;
+    let dy = point.y - center.y;
+    let distance = (dx * dx + dy * dy).sqrt().max(1e-4);
+    WorldPoint::new(
+        center.x + dx / distance * radius,
+        center.y + dy / distance * radius,
+    )
+}
+
+fn normalize_delta(mut delta: f64) -> f64 {
+    let pi = std::f64::consts::PI;
+    let tau = std::f64::consts::TAU;
+    while delta > pi {
+        delta -= tau;
+    }
+    while delta < -pi {
+        delta += tau;
+    }
+    delta
+}
+
+/// Central angle along the existing node chain from `start` to `end` (exclusive of winding tricks).
+fn arc_angle_along(center: WorldPoint, points: &[WorldPoint], start: usize, index_range: usize) -> f64 {
+    let angle_of = |index: usize| {
+        let p = points[index % points.len()];
+        (p.y - center.y).atan2(p.x - center.x)
+    };
+    let mut total = 0.0;
+    for step in 0..index_range {
+        let a0 = angle_of(start + step);
+        let a1 = angle_of(start + step + 1);
+        total += normalize_delta(a1 - a0);
+    }
+    total
+}
+
+fn node_has_tags(editor: &Editor, node: ObjectId) -> bool {
+    editor
+        .data()
+        .node_handle(node)
+        .and_then(|handle| editor.data().node_view(handle))
+        .is_some_and(|view| !view.tag_pairs.is_empty())
+}
+
+fn is_key_node(editor: &Editor, node: ObjectId) -> bool {
+    let Some(handle) = editor.data().node_handle(node) else {
+        return false;
+    };
+    if editor.referrers().ways_of_node(handle).len() > 1 {
+        return true;
+    }
+    node_has_tags(editor, node)
+}
+
+fn queue_move(commands: &mut Vec<Box<dyn Command>>, editor: &Editor, id: ObjectId, to: LatLon) -> bool {
+    let Some(from) = editor
+        .data()
+        .node_handle(id)
+        .and_then(|handle| editor.data().nodes.position(handle))
+    else {
+        return false;
+    };
+    if from != to {
+        commands.push(Box::new(MoveNode::new(id, from, to)));
+        true
+    } else {
+        false
+    }
+}
+
+/// Make each selected closed way circular (iD-style: median radius, preserve key-node angles).
+pub fn circularize_selected(editor: &mut Editor) -> ToolEffect {
+    let mut way_ids: Vec<ObjectId> = editor.selection().ways().iter().copied().collect();
+    if way_ids.is_empty()
+        && let Some((ObjectKind::Way, way)) = primary_target(editor)
+    {
+        way_ids.push(way);
+    }
+    if way_ids.is_empty() {
+        return note("app.error.no_selection");
+    }
+
+    editor.refresh_referrers();
+
+    let mut commands: Vec<Box<dyn Command>> = Vec::new();
+    let mut touched = false;
+    for way in way_ids {
+        let Some(handle) = editor.data().way_handle(way) else {
+            continue;
+        };
+        let nodes = editor.data().way_node_ids(handle);
+        if nodes.len() < 4 || nodes.first() != nodes.last() {
+            return note("status.way_not_closed");
+        }
+        let unique: Vec<ObjectId> = nodes[..nodes.len() - 1].to_vec();
+        if unique.len() < 3 {
+            return note("app.error.need_three_nodes");
+        }
+        let mut points: Vec<WorldPoint> = Vec::with_capacity(unique.len());
+        for id in &unique {
+            let Some(pos) = editor
+                .data()
+                .node_handle(*id)
+                .and_then(|handle| editor.data().nodes.position(handle))
+            else {
+                return note("app.error.way_too_short");
+            };
+            points.push(WorldPoint::from_latlon(pos));
+        }
+        let Some(center) = stable_ring_centroid(&points) else {
+            return note("app.error.way_too_short");
+        };
+        // iD: median distance to centroid — more moderate than the mean (avoids outward bias).
+        let radius = median_radius(center, &points);
+        if !radius.is_finite() || radius < 0.05 {
+            return note("app.error.way_too_short");
+        }
+        let max_angle = circle_max_angle(radius);
+
+        let mut key_indices: Vec<usize> = unique
+            .iter()
+            .enumerate()
+            .filter_map(|(index, id)| is_key_node(editor, *id).then_some(index))
+            .collect();
+        if key_indices.is_empty() {
+            key_indices.push(0);
+        }
+        if key_indices.len() == 1 {
+            let opposite = (key_indices[0] + unique.len() / 2) % unique.len();
+            if opposite != key_indices[0] {
+                key_indices.push(opposite);
+            }
+        }
+        key_indices.sort_unstable();
+        key_indices.dedup();
+
+        // Radial projection keeps each key node's angle (prevents center drift from re-spacing).
+        let key_points: Vec<WorldPoint> = key_indices
+            .iter()
+            .map(|&index| project_onto_circle(center, radius, points[index]))
+            .collect();
+        for (slot, &index) in key_indices.iter().enumerate() {
+            let dest = key_points[slot].to_latlon();
+            if queue_move(&mut commands, editor, unique[index], dest) {
+                touched = true;
+            }
+        }
+
+        let mut new_ids: Vec<ObjectId> = Vec::new();
+        let key_count = key_indices.len();
+        for slot in 0..key_count {
+            let next_slot = (slot + 1) % key_count;
+            let start_index = key_indices[slot];
+            let end_index = key_indices[next_slot];
+            let mut index_range = end_index as isize - start_index as isize;
+            if index_range < 0 {
+                index_range += unique.len() as isize;
+            }
+            let index_range = index_range as usize;
+            if index_range == 0 {
+                continue;
+            }
+
+            let start_angle =
+                (key_points[slot].y - center.y).atan2(key_points[slot].x - center.x);
+            let total_angle = arc_angle_along(center, &points, start_index, index_range);
+
+            let mut number_new = 0usize;
+            let mut each_angle;
+            loop {
+                each_angle = total_angle / (index_range + number_new) as f64;
+                if each_angle.abs() <= max_angle || number_new > CIRCLE_MAX_VERTICES {
+                    break;
+                }
+                number_new += 1;
+            }
+
+            new_ids.push(unique[start_index]);
+
+            for step in 1..index_range {
+                let angle = start_angle + step as f64 * each_angle;
+                let dest = point_on_circle(center, radius, angle).to_latlon();
+                let node_index = (start_index + step) % unique.len();
+                if queue_move(&mut commands, editor, unique[node_index], dest) {
+                    touched = true;
+                }
+                new_ids.push(unique[node_index]);
+            }
+
+            for step in 0..number_new {
+                let angle = start_angle + (index_range + step) as f64 * each_angle;
+                let dest = point_on_circle(center, radius, angle).to_latlon();
+                let id = editor.next_local_id();
+                let mut add = AddNode::new(dest, Vec::new());
+                add.id = Some(id);
+                commands.push(Box::new(add));
+                new_ids.push(id);
+                touched = true;
+            }
+        }
+
+        if new_ids.len() < 3 {
+            return note("app.error.need_three_nodes");
+        }
+        new_ids.push(new_ids[0]);
+        if new_ids != nodes {
+            commands.push(Box::new(SetWayNodes::new(way, new_ids)));
+            touched = true;
+        }
+    }
+
+    if !touched || commands.is_empty() {
+        return note("status.already_circular");
+    }
+    match editor.execute_batch(commands) {
+        Ok(()) => edited("status.circularized", None, None),
+        Err(err) => fail(err),
+    }
+}
+
 /// Force every segment of the selected ways to be horizontal or vertical.
 pub fn orthogonalize_selected(editor: &mut Editor) -> ToolEffect {
     let mut way_ids: Vec<ObjectId> = editor.selection().ways().iter().copied().collect();
@@ -893,5 +1170,91 @@ mod tests {
                 .unwrap();
             assert!((pos.lon.to_degrees() - 0.1).abs() < 1e-9);
         }
+    }
+
+    #[test]
+    fn circularize_square_keeps_centroid_and_median_radius() {
+        let mut editor = Editor::new(DataSet::new());
+        let a = add_node(&mut editor, 0.0, 0.0);
+        let b = add_node(&mut editor, 0.0, 0.001);
+        let c = add_node(&mut editor, 0.001, 0.001);
+        let d = add_node(&mut editor, 0.001, 0.0);
+        let way = editor.next_local_id();
+        let mut cmd = AddWay::new(vec![a, b, c, d, a], Vec::new());
+        cmd.id = Some(way);
+        editor.execute(Box::new(cmd)).unwrap();
+        editor.selection_mut().select_only(ObjectKind::Way, way);
+
+        let before = {
+            let handle = editor.data().way_handle(way).unwrap();
+            let points = neo_geo::geometry::way_world_points(editor.data(), handle);
+            let bare = points[..points.len() - 1].to_vec();
+            let center = stable_ring_centroid(&bare).unwrap();
+            let mut dists: Vec<f64> = bare.iter().map(|p| p.dist(center)).collect();
+            dists.sort_by(|x, y| x.partial_cmp(y).unwrap());
+            let median = (dists[1] + dists[2]) * 0.5;
+            let angle_a = (bare[0].y - center.y).atan2(bare[0].x - center.x);
+            (center, median, angle_a)
+        };
+
+        let effect = circularize_selected(&mut editor);
+        assert!(matches!(effect, ToolEffect::Edited { .. }), "{effect:?}");
+
+        let handle = editor.data().way_handle(way).unwrap();
+        let refs = editor.data().way_node_ids(handle);
+        assert_eq!(refs.first(), refs.last(), "must stay closed");
+        let unique = refs.len() - 1;
+        assert!(unique > 4, "square should gain nodes for roundness, got {unique}");
+
+        let points = neo_geo::geometry::way_world_points(editor.data(), handle);
+        let bare = points[..unique].to_vec();
+        let center = stable_ring_centroid(&bare).unwrap();
+        assert!(
+            center.dist(before.0) < 0.5,
+            "centroid must not drift: before={:?} after={center:?}",
+            before.0
+        );
+
+        let radii: Vec<f64> = bare.iter().map(|p| p.dist(before.0)).collect();
+        for radius in &radii {
+            assert!(
+                (radius - before.1).abs() / before.1 < 1e-3,
+                "radius must match median: {radius} vs {}",
+                before.1
+            );
+        }
+
+        // Key node (first) keeps its angle under radial projection.
+        let angle_a = (bare[0].y - before.0.y).atan2(bare[0].x - before.0.x);
+        let mut delta = (angle_a - before.2).abs();
+        if delta > std::f64::consts::PI {
+            delta = std::f64::consts::TAU - delta;
+        }
+        assert!(delta < 1e-6, "key node angle drifted: {delta}");
+    }
+
+    #[test]
+    fn circularize_rejects_open_way() {
+        let mut editor = Editor::new(DataSet::new());
+        let a = add_node(&mut editor, 0.0, 0.0);
+        let b = add_node(&mut editor, 0.0, 0.001);
+        let c = add_node(&mut editor, 0.001, 0.001);
+        let way = editor.next_local_id();
+        let mut cmd = AddWay::new(vec![a, b, c], Vec::new());
+        cmd.id = Some(way);
+        editor.execute(Box::new(cmd)).unwrap();
+        editor.selection_mut().select_only(ObjectKind::Way, way);
+
+        let effect = circularize_selected(&mut editor);
+        assert!(
+            matches!(
+                effect,
+                ToolEffect::Note(ToolNote {
+                    key: "status.way_not_closed",
+                    ..
+                })
+            ),
+            "{effect:?}"
+        );
     }
 }

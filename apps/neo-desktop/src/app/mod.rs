@@ -552,6 +552,12 @@ pub struct NeoApp {
     snap_hit: Option<neo_geo::SnapHit>,
     /// Hovered way in selection mode (used for midpoint triangles).
     hover_way: Option<ObjectId>,
+    /// Transient canvas hint (cleared on pointer move).
+    flash_hint: Option<String>,
+    /// Screen position where [`Self::flash_hint`] was shown; used as anchor and dismiss origin.
+    flash_hint_at: Option<egui::Pos2>,
+    /// Latest pointer screen position over the canvas.
+    last_pointer_screen: Option<egui::Pos2>,
     /// A midpoint press already handled insert/drag, suppressing the following primary click.
     suppress_primary_click: bool,
     /// Layer visibility toggles (eye icons in the layer panel)

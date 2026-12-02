@@ -65,6 +65,7 @@ impl NeoApp {
             actions.parallel_way = false;
             actions.parallel_way_move = false;
             actions.orthogonalize = false;
+            actions.circularize = false;
             actions.join_areas = false;
             actions.move_node_onto_way = false;
             actions.delete_selected = false;
@@ -1175,6 +1176,9 @@ impl NeoApp {
         }
         if actions.orthogonalize {
             self.orthogonalize_selected();
+        }
+        if actions.circularize {
+            self.circularize_selected();
         }
         if actions.join_areas {
             self.join_selected_areas();

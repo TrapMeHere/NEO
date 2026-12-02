@@ -229,19 +229,38 @@ impl NeoApp {
         }
     }
 
+    /// Show a transient canvas hint that disappears when the pointer moves.
+    pub(super) fn show_flash_hint(&mut self, text: impl Into<String>) {
+        let text = text.into();
+        if text.is_empty() {
+            return;
+        }
+        self.flash_hint = Some(text);
+        self.flash_hint_at = self.last_pointer_screen;
+        self.status.clear();
+    }
+
     pub(super) fn apply_tool(&mut self, effect: ToolEffect) {
         match effect {
-            ToolEffect::Note(note) => self.status = Self::render_note(note),
+            ToolEffect::Note(note) => {
+                let text = Self::render_note(note);
+                // Soft feedback (no edit): flash near the pointer so it is hard to miss.
+                self.show_flash_hint(text);
+            }
             ToolEffect::Edited { note, select } => {
                 if let Some((kind, id)) = select {
                     self.editor.selection_mut().select_only(kind, id);
                 }
                 self.scene = None;
+                self.flash_hint = None;
+                self.flash_hint_at = None;
                 self.status = Self::render_note(note);
             }
             ToolEffect::Moved(outcome) => {
                 self.apply_outcome(outcome);
                 self.scene = None;
+                self.flash_hint = None;
+                self.flash_hint_at = None;
             }
         }
     }
@@ -288,6 +307,11 @@ impl NeoApp {
 
     pub(super) fn orthogonalize_selected(&mut self) {
         let effect = neo_tools::orthogonalize_selected(&mut self.editor);
+        self.apply_tool(effect);
+    }
+
+    pub(super) fn circularize_selected(&mut self) {
+        let effect = neo_tools::circularize_selected(&mut self.editor);
         self.apply_tool(effect);
     }
 

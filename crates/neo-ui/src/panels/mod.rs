@@ -228,6 +228,8 @@ pub struct UiActions {
     pub parallel_way_move: bool,
     /// Make the selected way's segments orthogonal (horizontal/vertical).
     pub orthogonalize: bool,
+    /// Make selected closed ways into circles (adding nodes when needed).
+    pub circularize: bool,
     /// Merge the selected closed ways into one multipolygon relation.
     pub join_areas: bool,
     /// Move the selected nodes onto the selected way and join them.

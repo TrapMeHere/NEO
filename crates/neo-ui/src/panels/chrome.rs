@@ -433,6 +433,16 @@ pub fn menu_bar(ui: &mut Ui, actions: &mut UiActions, state: UiState<'_>, lat: f
             if ui
                 .add_enabled(
                     state.selection_len >= 1,
+                    egui::Button::new(format!("{} {}", ph::CIRCLE, t("menu.tools.circularize"))),
+                )
+                .clicked()
+            {
+                actions.circularize = true;
+                ui.close();
+            }
+            if ui
+                .add_enabled(
+                    state.selection_len >= 1,
                     egui::Button::new(format!("{} {}", ph::COPY_SIMPLE, t("menu.tools.parallel"))),
                 )
                 .clicked()

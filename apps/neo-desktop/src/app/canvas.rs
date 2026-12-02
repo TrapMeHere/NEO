@@ -546,6 +546,17 @@ impl NeoApp {
             if let Some(pointer) = ui.input(|i| i.pointer.hover_pos())
                 && rect.contains(pointer)
             {
+                if self.flash_hint.is_some() {
+                    match self.flash_hint_at {
+                        Some(origin) if pointer.distance(origin) > 3.0 => {
+                            self.flash_hint = None;
+                            self.flash_hint_at = None;
+                        }
+                        None => self.flash_hint_at = Some(pointer),
+                        _ => {}
+                    }
+                }
+                self.last_pointer_screen = Some(pointer);
                 let screen = pointer_screen(pointer);
                 let world = self.camera.screen_to_world(screen);
                 self.hover_world = Some(world);
@@ -572,6 +583,7 @@ impl NeoApp {
             self.hover_latlon = None;
             self.snap_hit = None;
             self.hover_way = None;
+            self.last_pointer_screen = None;
         }
 
         self.prune_stale_node_selection();
@@ -651,6 +663,7 @@ impl NeoApp {
         self.draw_snap_overlay(ui, rect, ppp);
         self.draw_pending_draw_overlay(ui, rect, ppp);
         self.draw_parallel_preview(ui, rect, ppp);
+        self.draw_flash_hint(ui, rect);
         // Measurement overlay: start
 
         // endpoint (or mouse position), showing the distance
@@ -1054,6 +1067,50 @@ impl NeoApp {
             |id| self.node_selectable(id),
             |_| true,
         )
+    }
+
+    /// Transient soft hint near the pointer; dismissed when the pointer moves.
+    pub(super) fn draw_flash_hint(&self, ui: &egui::Ui, rect: egui::Rect) {
+        let Some(text) = self.flash_hint.as_deref() else {
+            return;
+        };
+        let anchor = self
+            .flash_hint_at
+            .or(self.last_pointer_screen)
+            .unwrap_or_else(|| rect.center());
+        let painter = ui.painter();
+        let galley = painter.layout_no_wrap(
+            text.to_owned(),
+            egui::FontId::proportional(14.0),
+            egui::Color32::from_rgb(250, 250, 245),
+        );
+        let pad = egui::vec2(12.0, 7.0);
+        let size = galley.size() + pad * 2.0;
+        let mut hint_rect = egui::Rect::from_center_size(
+            egui::pos2(anchor.x, anchor.y - 28.0 - size.y * 0.5),
+            size,
+        );
+        if hint_rect.min.x < rect.min.x + 4.0 {
+            hint_rect = hint_rect.translate(egui::vec2(rect.min.x + 4.0 - hint_rect.min.x, 0.0));
+        }
+        if hint_rect.max.x > rect.max.x - 4.0 {
+            hint_rect = hint_rect.translate(egui::vec2(rect.max.x - 4.0 - hint_rect.max.x, 0.0));
+        }
+        if hint_rect.min.y < rect.min.y + 4.0 {
+            hint_rect = hint_rect.translate(egui::vec2(0.0, rect.min.y + 4.0 - hint_rect.min.y));
+        }
+        painter.rect_filled(
+            hint_rect,
+            4.0,
+            egui::Color32::from_rgba_unmultiplied(28, 32, 36, 230),
+        );
+        painter.rect_stroke(
+            hint_rect,
+            4.0,
+            egui::Stroke::new(1.0, egui::Color32::from_rgb(210, 170, 70)),
+            egui::StrokeKind::Inside,
+        );
+        painter.galley(hint_rect.min + pad, galley, egui::Color32::from_rgb(250, 250, 245));
     }
 
     /// Snap / resumable-endpoint preview (canvas only, does not write the status bar).
