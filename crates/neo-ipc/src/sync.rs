@@ -240,6 +240,8 @@ pub enum SyncResponse {
     Uploaded {
         /// Diff entries.
         entries: Vec<DiffEntryDto>,
+        /// Closed (or attempted) changeset id.
+        changeset: i64,
     },
     /// Partial upload succeeded.
     UploadedPartial {
@@ -247,6 +249,8 @@ pub enum SyncResponse {
         entries: Vec<DiffEntryDto>,
         /// Subsequent error.
         error: String,
+        /// Changeset id that received the partial upload.
+        changeset: i64,
     },
     /// 409 conflict.
     Conflict {

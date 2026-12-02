@@ -155,7 +155,25 @@ impl NeoApp {
             default
         }
     }
+}
 
+/// Browse URL for a changeset on the matching OSM website.
+pub(super) fn changeset_browse_url(api_base: &str, id: i64) -> String {
+    let base = api_base.trim().trim_end_matches('/');
+    let web = if base.contains("://api.openstreetmap.org") {
+        "https://www.openstreetmap.org".to_owned()
+    } else if base.contains("api06.dev.openstreetmap.org") || base.contains("apis.dev.openstreetmap.org")
+    {
+        "https://master.apis.dev.openstreetmap.org".to_owned()
+    } else {
+        base.trim_end_matches("/api/0.6")
+            .trim_end_matches("/api")
+            .to_owned()
+    };
+    format!("{}/changeset/{id}", web.trim_end_matches('/'))
+}
+
+impl NeoApp {
     pub(super) fn start_api_download(&mut self, bbox: (f64, f64, f64, f64)) {
         if self.sync_busy {
             self.sync_status = t("sync.busy").to_owned();
@@ -331,6 +349,7 @@ impl NeoApp {
         let (tx, rx) = std::sync::mpsc::channel();
         self.sync_rx = Some(rx);
         self.sync_busy = true;
+        self.sync_changeset = None;
         self.sync_status = t("sync.busy").to_owned();
         std::thread::spawn(move || {
             let outcome = call_sync(
@@ -342,10 +361,14 @@ impl NeoApp {
                 },
             );
             let _ = tx.send(match outcome {
-                Ok(SyncResponse::Uploaded { entries }) => SyncOutcome::Uploaded(entries_to_upload(entries)),
-                Ok(SyncResponse::UploadedPartial { entries, error }) => {
-                    SyncOutcome::UploadedPartial(entries_to_upload(entries), error)
+                Ok(SyncResponse::Uploaded { entries, changeset }) => {
+                    SyncOutcome::Uploaded(entries_to_upload(entries), changeset)
                 }
+                Ok(SyncResponse::UploadedPartial {
+                    entries,
+                    error,
+                    changeset,
+                }) => SyncOutcome::UploadedPartial(entries_to_upload(entries), error, changeset),
                 Ok(SyncResponse::Conflict { report }) => SyncOutcome::Conflict(conflict_from_dto(report)),
                 Ok(SyncResponse::Error { message }) => SyncOutcome::Error(message),
                 Ok(other) => SyncOutcome::Error(format!("unexpected: {other:?}")),
@@ -431,7 +454,7 @@ impl NeoApp {
                     }
                 }
             }
-            SyncOutcome::Uploaded(result) => {
+            SyncOutcome::Uploaded(result, changeset) => {
                 self.sync_conflicts.clear();
                 self.sync_conflict_report = None;
                 let mappings: Vec<neo_editor::DiffMapping> = result
@@ -454,9 +477,10 @@ impl NeoApp {
                     self.persist_state();
                 }
                 self.scene = None;
+                self.sync_changeset = Some((changeset, changeset_browse_url(&self.api_base(), changeset)));
                 self.sync_status = tf("status.sync_uploaded", &[("n", &applied.to_string())]);
             }
-            SyncOutcome::UploadedPartial(result, err) => {
+            SyncOutcome::UploadedPartial(result, err, changeset) => {
                 let mappings: Vec<neo_editor::DiffMapping> = result
                     .entries
                     .iter()
@@ -477,6 +501,7 @@ impl NeoApp {
                     self.persist_state();
                 }
                 self.scene = None;
+                self.sync_changeset = Some((changeset, changeset_browse_url(&self.api_base(), changeset)));
                 self.sync_status = tf(
                     "status.sync_partial",
                     &[("n", &applied.to_string()), ("err", &err)],
@@ -787,5 +812,26 @@ fn conflict_from_dto(report: ConflictDto) -> neo_api::ConflictReport {
                 version: object.version,
             })
             .collect(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::changeset_browse_url;
+
+    #[test]
+    fn production_api_maps_to_www_changeset() {
+        assert_eq!(
+            changeset_browse_url("https://api.openstreetmap.org", 42),
+            "https://www.openstreetmap.org/changeset/42"
+        );
+    }
+
+    #[test]
+    fn dev_api_maps_to_master_site() {
+        assert_eq!(
+            changeset_browse_url("https://master.apis.dev.openstreetmap.org", 7),
+            "https://master.apis.dev.openstreetmap.org/changeset/7"
+        );
     }
 }

@@ -1087,10 +1087,8 @@ impl NeoApp {
         );
         let pad = egui::vec2(12.0, 7.0);
         let size = galley.size() + pad * 2.0;
-        let mut hint_rect = egui::Rect::from_center_size(
-            egui::pos2(anchor.x, anchor.y - 28.0 - size.y * 0.5),
-            size,
-        );
+        let mut hint_rect =
+            egui::Rect::from_center_size(egui::pos2(anchor.x, anchor.y - 28.0 - size.y * 0.5), size);
         if hint_rect.min.x < rect.min.x + 4.0 {
             hint_rect = hint_rect.translate(egui::vec2(rect.min.x + 4.0 - hint_rect.min.x, 0.0));
         }
@@ -1111,7 +1109,11 @@ impl NeoApp {
             egui::Stroke::new(1.0, egui::Color32::from_rgb(210, 170, 70)),
             egui::StrokeKind::Inside,
         );
-        painter.galley(hint_rect.min + pad, galley, egui::Color32::from_rgb(250, 250, 245));
+        painter.galley(
+            hint_rect.min + pad,
+            galley,
+            egui::Color32::from_rgb(250, 250, 245),
+        );
     }
 
     /// Snap / resumable-endpoint preview (canvas only, does not write the status bar).

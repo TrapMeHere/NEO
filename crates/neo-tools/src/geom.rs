@@ -604,10 +604,7 @@ fn circle_max_angle(radius_m: f64) -> f64 {
 }
 
 fn point_on_circle(center: WorldPoint, radius: f64, angle: f64) -> WorldPoint {
-    WorldPoint::new(
-        center.x + radius * angle.cos(),
-        center.y + radius * angle.sin(),
-    )
+    WorldPoint::new(center.x + radius * angle.cos(), center.y + radius * angle.sin())
 }
 
 fn project_onto_circle(center: WorldPoint, radius: f64, point: WorldPoint) -> WorldPoint {
@@ -774,8 +771,7 @@ pub fn circularize_selected(editor: &mut Editor) -> ToolEffect {
                 continue;
             }
 
-            let start_angle =
-                (key_points[slot].y - center.y).atan2(key_points[slot].x - center.x);
+            let start_angle = (key_points[slot].y - center.y).atan2(key_points[slot].x - center.x);
             let total_angle = arc_angle_along(center, &points, start_index, index_range);
 
             let mut number_new = 0usize;

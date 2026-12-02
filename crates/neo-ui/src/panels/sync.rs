@@ -31,6 +31,7 @@ pub fn sync_window(
     account: Option<&str>,
     comment: &mut String,
     status: &str,
+    changeset: Option<(i64, &str)>,
     busy: bool,
     has_pending_changes: bool,
     conflicts: &[SyncConflict],
@@ -85,6 +86,19 @@ pub fn sync_window(
                         .size(11.5)
                         .color(Color32::from_rgb(190, 220, 180)),
                 );
+            }
+            if let Some((id, url)) = changeset {
+                ui.horizontal(|ui| {
+                    ui.label(
+                        RichText::new(tf("sync.changeset", &[("id", &id.to_string())]))
+                            .size(11.5)
+                            .color(Color32::from_rgb(190, 220, 180)),
+                    );
+                    ui.hyperlink_to(
+                        RichText::new(url).size(11.5),
+                        url,
+                    );
+                });
             }
             if !conflicts.is_empty() {
                 ui.separator();

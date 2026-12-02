@@ -311,6 +311,7 @@
   "sync.upload_selected": "Téléverser la sélection",
   "sync.busy": "En cours…",
   "sync.conflicts": "Conflits {n}",
+  "sync.changeset": "Jeu de modifications {id}",
   "status.sync_uploaded": "{n} téléversé(s)",
   "app.error.sync": "Échec : {err}",
   "app.error.no_selection_error": "Rien à téléverser",

@@ -311,6 +311,7 @@
   "sync.upload_selected": "Auswahl hochladen",
   "sync.busy": "Läuft…",
   "sync.conflicts": "Konflikte {n}",
+  "sync.changeset": "Changeset {id}",
   "status.sync_uploaded": "{n} hochgeladen",
   "app.error.sync": "Fehlgeschlagen: {err}",
   "app.error.no_selection_error": "Nichts zum Hochladen",

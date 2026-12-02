@@ -311,6 +311,7 @@
   "sync.upload_selected": "Muat naik pilihan",
   "sync.busy": "Sedang bekerja…",
   "sync.conflicts": "Konflik {n}",
+  "sync.changeset": "Set perubahan {id}",
   "status.sync_uploaded": "{n} dimuat naik",
   "app.error.sync": "Gagal: {err}",
   "app.error.no_selection_error": "Tiada apa untuk dimuat naik",

@@ -459,16 +459,10 @@ mod tests {
 
     #[test]
     fn reverse_keeps_oneway_yes_and_minus_one() {
-        let tags = vec![
-            ("oneway".into(), "yes".into()),
-            ("name".into(), "Main St".into()),
-        ];
+        let tags = vec![("oneway".into(), "yes".into()), ("name".into(), "Main St".into())];
         assert_eq!(
             reverse_direction_tags(&tags),
-            vec![
-                ("oneway".into(), "yes".into()),
-                ("name".into(), "Main St".into()),
-            ]
+            vec![("oneway".into(), "yes".into()), ("name".into(), "Main St".into()),]
         );
 
         let tags = vec![("oneway".into(), "-1".into())];
@@ -478,10 +472,7 @@ mod tests {
         );
 
         let tags = vec![("oneway".into(), "1".into())];
-        assert_eq!(
-            reverse_direction_tags(&tags),
-            vec![("oneway".into(), "1".into())]
-        );
+        assert_eq!(reverse_direction_tags(&tags), vec![("oneway".into(), "1".into())]);
     }
 
     #[test]

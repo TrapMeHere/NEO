@@ -278,10 +278,10 @@ enum SyncOutcome {
     /// Download
     /// OSM XML
     Downloaded(String),
-    /// Upload succeeded
-    Uploaded(UploadResult),
-    /// Chunked upload partially succeeded (uploaded mapping + error)
-    UploadedPartial(UploadResult, String),
+    /// Upload succeeded (result + changeset id)
+    Uploaded(UploadResult, i64),
+    /// Chunked upload partially succeeded (uploaded mapping + error + changeset id)
+    UploadedPartial(UploadResult, String, i64),
     /// 409 conflict
     Conflict(ConflictReport),
     /// Error
@@ -516,6 +516,8 @@ pub struct NeoApp {
     sync_comment: String,
     /// Sync status text
     sync_status: String,
+    /// Last successful/partial upload changeset (id + browse URL)
+    sync_changeset: Option<(i64, String)>,
     /// Sync in progress
     sync_busy: bool,
     /// Most recent
@@ -742,6 +744,10 @@ impl eframe::App for NeoApp {
         }
         neo_ui::export_window(&ctx, &mut actions, &mut self.show_export, &mut self.export_state);
         let has_pending_changes = self.editor.data().has_pending_changes();
+        let sync_changeset = self
+            .sync_changeset
+            .as_ref()
+            .map(|(id, url)| (*id, url.as_str()));
         neo_ui::sync_window(
             &ctx,
             &mut actions,
@@ -749,6 +755,7 @@ impl eframe::App for NeoApp {
             sync_account_name.as_deref(),
             &mut self.sync_comment,
             &self.sync_status,
+            sync_changeset,
             self.sync_busy,
             has_pending_changes,
             &self.sync_conflicts,

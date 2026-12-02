@@ -311,6 +311,7 @@
   "sync.upload_selected": "選択項目をアップロード",
   "sync.busy": "処理中…",
   "sync.conflicts": "競合 {n}",
+  "sync.changeset": "チェンジセット {id}",
   "status.sync_uploaded": "{n} 件をアップロードしました",
   "app.error.sync": "失敗: {err}",
   "app.error.no_selection_error": "アップロードするものがありません",

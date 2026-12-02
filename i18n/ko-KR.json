@@ -311,6 +311,7 @@
   "sync.upload_selected": "선택 항목 업로드",
   "sync.busy": "작업 중…",
   "sync.conflicts": "충돌 {n}",
+  "sync.changeset": "변경집합 {id}",
   "status.sync_uploaded": "{n}개 업로드됨",
   "app.error.sync": "실패: {err}",
   "app.error.no_selection_error": "업로드할 항목 없음",

@@ -370,6 +370,7 @@ fn upload(state: &mut State, api_base: String, comment: String, oscs: Vec<String
             return SyncResponse::Error { message: err };
         }
     };
+    let mut changeset_id = None;
     let result = (|| -> Result<UploadResult, (UploadResult, neo_api::ApiError)> {
         let transport = ReqwestTransport::new().map_err(|e| {
             (
@@ -381,6 +382,7 @@ fn upload(state: &mut State, api_base: String, comment: String, oscs: Vec<String
         let changeset = client
             .create_changeset(&comment, "NEO/0.1")
             .map_err(|err| (UploadResult::default(), err))?;
+        changeset_id = Some(changeset);
         let mut merged = UploadResult::default();
         let mut failure = None;
         for osc in &oscs {
@@ -405,6 +407,7 @@ fn upload(state: &mut State, api_base: String, comment: String, oscs: Vec<String
     match result {
         Ok(result) => SyncResponse::Uploaded {
             entries: result.entries.iter().map(diff_dto).collect(),
+            changeset: changeset_id.expect("changeset created before upload"),
         },
         Err((partial, neo_api::ApiError::Conflict(report))) => {
             if partial.entries.is_empty() {
@@ -427,6 +430,7 @@ fn upload(state: &mut State, api_base: String, comment: String, oscs: Vec<String
                 SyncResponse::UploadedPartial {
                     entries: partial.entries.iter().map(diff_dto).collect(),
                     error: format!("conflict after partial upload: {report:?}"),
+                    changeset: changeset_id.expect("changeset created before upload"),
                 }
             }
         }
@@ -439,6 +443,7 @@ fn upload(state: &mut State, api_base: String, comment: String, oscs: Vec<String
                 SyncResponse::UploadedPartial {
                     entries: partial.entries.iter().map(diff_dto).collect(),
                     error: err.to_string(),
+                    changeset: changeset_id.expect("changeset created before upload"),
                 }
             }
         }

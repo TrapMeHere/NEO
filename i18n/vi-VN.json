@@ -311,6 +311,7 @@
   "sync.upload_selected": "Tải lên mục đã chọn",
   "sync.busy": "Đang xử lý…",
   "sync.conflicts": "Xung đột {n}",
+  "sync.changeset": "Tập thay đổi {id}",
   "status.sync_uploaded": "Đã tải lên {n}",
   "app.error.sync": "Thất bại: {err}",
   "app.error.no_selection_error": "Không có gì để tải lên",

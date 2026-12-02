@@ -311,6 +311,7 @@
   "sync.upload_selected": "رفع المحدد",
   "sync.busy": "جارٍ العمل…",
   "sync.conflicts": "التعارضات {n}",
+  "sync.changeset": "مجموعة التغييرات {id}",
   "status.sync_uploaded": "تم رفع {n}",
   "app.error.sync": "فشل: {err}",
   "app.error.no_selection_error": "لا شيء لرفعه",

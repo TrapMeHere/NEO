@@ -329,6 +329,7 @@
   "sync.upload_selected": "只上传选中",
   "sync.busy": "处理中…",
   "sync.conflicts": "冲突 {n}",
+  "sync.changeset": "变更集 {id}",
   "status.sync_uploaded": "已上传 {n}",
   "app.error.sync": "失败：{err}",
   "app.error.no_selection_error": "无修改",

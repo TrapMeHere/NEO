@@ -127,6 +127,7 @@ impl NeoApp {
             show_sync: std::env::var("NEO_SHOW_SYNC").is_ok(),
             sync_comment: String::new(),
             sync_status: String::new(),
+            sync_changeset: None,
             sync_busy: false,
             sync_conflicts: Vec::new(),
             sync_conflict_report: None,

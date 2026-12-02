@@ -311,6 +311,7 @@
   "sync.upload_selected": "Загрузить выбранное",
   "sync.busy": "Выполняется…",
   "sync.conflicts": "Конфликты: {n}",
+  "sync.changeset": "Набор правок {id}",
   "status.sync_uploaded": "Загружено: {n}",
   "app.error.sync": "Ошибка: {err}",
   "app.error.no_selection_error": "Нечего загружать",

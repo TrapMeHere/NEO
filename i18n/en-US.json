@@ -329,6 +329,7 @@
   "sync.upload_selected": "Upload selected",
   "sync.busy": "Working…",
   "sync.conflicts": "Conflicts {n}",
+  "sync.changeset": "Changeset {id}",
   "status.sync_uploaded": "Uploaded {n}",
   "app.error.sync": "Failed: {err}",
   "app.error.no_selection_error": "Nothing to upload",
