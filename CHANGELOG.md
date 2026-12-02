@@ -11,6 +11,22 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - Three-platform installer cold start, 10M streaming scene re-test, 1-hour session memory curve
 - Ed25519 plugin signatures, real MapCSS text/icon drawing, embedded wasmtime in the desktop app
 
+## [0.2.0] - 2026-12-02
+
+### Added
+
+- Circularize tool for closed ways: fits a circle (iD-style center/radius), inserts nodes as needed, with a soft flash hint when the selection is not closed
+- After a successful (or partial) OSM upload, the upload window shows the changeset id and a clickable website link
+
+### Fixed
+
+- Reversing a way no longer flips `oneway=yes` / `-1` / `1` (direction tags that should stay with the geometry)
+- Opening the download window enters bbox selection immediately so the first click starts drawing the box
+
+### Changed
+
+- Dependency bump: `anyhow` (Dependabot)
+
 ## [0.1.1] - 2026-11-28
 
 ### Added
@@ -113,6 +129,7 @@ First runnable Windows desktop version (phases 2/3 complete).
 - Dragging decoupled from selection to avoid per-frame rebuilds.
 - Startup no longer opens a console window (release GUI subsystem).
 
-[Unreleased]: https://github.com/TrapMeHere/NEO/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/TrapMeHere/NEO/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/TrapMeHere/NEO/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/TrapMeHere/NEO/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/TrapMeHere/NEO/releases/tag/v0.1.0

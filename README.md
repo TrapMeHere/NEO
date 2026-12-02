@@ -2,8 +2,6 @@
 
 <div align="center">
 
-**Native Rust, GPU-first OpenStreetMap editor** · millions to tens of millions of objects · JOSM-style UI
-
 [![CI](https://github.com/TrapMeHere/NEO/actions/workflows/ci.yml/badge.svg)](https://github.com/TrapMeHere/NEO/actions/workflows/ci.yml)
 [![Release](https://github.com/TrapMeHere/NEO/actions/workflows/release.yml/badge.svg)](https://github.com/TrapMeHere/NEO/releases)
 [![Docs](https://github.com/TrapMeHere/NEO/actions/workflows/pages.yml/badge.svg)](https://trapmehere.github.io/NEO/)
@@ -41,7 +39,6 @@
 - **Unified export**: File → Export… choose OSM XML / osmChange / PBF / session
 - **Autosave**: journal snapshots + SQLite snapshot store (WAL); recoverable at startup
 - **File formats**: read/write PBF / OSM XML / osmChange / GPX, JOSM sessions `.jos`/`.joz`
-- **Internationalization**: English-first UI (default) with translations for Simplified/Traditional Chinese, French, German, Russian, Arabic (Egypt), Vietnamese, Japanese, Korean and Malay (`i18n/` + `neo-i18n`); the app detects the OS locale at startup to pick the UI language (`NEO_LANG` overrides) and missing translations fall back to English (zh-TW → zh-CN first); CJK/Unifont fonts live under `assets/fonts/` (not embedded in the exe)
 
 > Status: **v0.1.0 in development**. Phases 2/3 are complete; code for phases 4–6 has landed but not all gates are green (plugin isolation passes; three-platform installers and the 10M/1h stability run have not been re-verified). See
 > [roadmap](docs/16-roadmap-and-risks.md) and [TODO](TODO.md).
