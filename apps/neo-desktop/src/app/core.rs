@@ -133,9 +133,13 @@ impl NeoApp {
             show_export: std::env::var("NEO_SHOW_EXPORT").is_ok(),
             export_state: neo_ui::ExportUiState::default(),
             show_download: std::env::var("NEO_SHOW_DOWNLOAD").is_ok(),
-            download_state: neo_ui::DownloadUiState {
-                selecting: std::env::var("NEO_DOWNLOAD_SELECT").is_ok(),
-                ..Default::default()
+            download_state: {
+                let open = std::env::var("NEO_SHOW_DOWNLOAD").is_ok();
+                neo_ui::DownloadUiState {
+                    // Opening the download window enters bbox select immediately.
+                    selecting: open || std::env::var("NEO_DOWNLOAD_SELECT").is_ok(),
+                    ..Default::default()
+                }
             },
             bbox_drag: None,
             downloaded_bboxes: Vec::new(),

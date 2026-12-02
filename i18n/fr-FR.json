@@ -328,6 +328,7 @@
   "download.tab.bbox": "Zone rectangulaire",
   "download.tab.overpass": "Overpass",
   "download.select": "Sélectionner la zone",
+  "download.select_hint": "Glissez sur la carte pour sélectionner une zone",
   "download.download": "Télécharger",
   "download.clear": "Effacer",
   "download.overpass.endpoint": "API Overpass",

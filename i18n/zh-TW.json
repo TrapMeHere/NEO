@@ -328,6 +328,7 @@
   "download.tab.bbox": "框選下載",
   "download.tab.overpass": "Overpass 下載",
   "download.select": "框選",
+  "download.select_hint": "在地圖上拖曳框選範圍",
   "download.download": "下載",
   "download.clear": "清除",
   "download.overpass.endpoint": "Overpass 端點",

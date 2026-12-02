@@ -328,6 +328,7 @@
   "download.tab.bbox": "範囲指定",
   "download.tab.overpass": "Overpass",
   "download.select": "範囲を選択",
+  "download.select_hint": "地図上をドラッグして範囲を選択",
   "download.download": "ダウンロード",
   "download.clear": "クリア",
   "download.overpass.endpoint": "Overpass API",

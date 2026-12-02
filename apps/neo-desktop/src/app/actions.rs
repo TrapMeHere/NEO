@@ -33,6 +33,16 @@ fn id_list(ids: &[ObjectId]) -> String {
 }
 
 impl NeoApp {
+    pub(super) fn begin_download_bbox_select(&mut self) {
+        self.download_state.selecting = true;
+        self.bbox_drag = None;
+    }
+
+    pub(super) fn cancel_download_bbox_select(&mut self) {
+        self.download_state.selecting = false;
+        self.bbox_drag = None;
+    }
+
     pub(super) fn apply_actions(&mut self, mut actions: UiActions) -> Result<()> {
         if self.imagery.enabled {
             self.imagery_listed = true;
@@ -74,16 +84,21 @@ impl NeoApp {
         self.persist_account_settings();
         if actions.toggle_download {
             self.show_download = !self.show_download;
+            if self.show_download {
+                self.begin_download_bbox_select();
+            } else {
+                self.cancel_download_bbox_select();
+            }
         }
         if actions.begin_bbox {
-            self.download_state.selecting = true;
+            self.begin_download_bbox_select();
             self.download_state.bbox = None;
-            self.bbox_drag = None;
         }
         if actions.clear_bbox {
             self.download_state.bbox = None;
-            self.download_state.selecting = false;
             self.bbox_drag = None;
+            // Window still open: stay in select mode so the next drag can redraw.
+            self.download_state.selecting = self.show_download;
         }
         if actions.download_bbox
             && let Some(bbox) = self.download_state.bbox
@@ -91,8 +106,7 @@ impl NeoApp {
             self.start_api_download((bbox.min_lon, bbox.min_lat, bbox.max_lon, bbox.max_lat));
             self.show_download = false;
             self.download_state.bbox = None;
-            self.download_state.selecting = false;
-            self.bbox_drag = None;
+            self.cancel_download_bbox_select();
         }
         if actions.download_overpass {
             let endpoint = self.download_state.overpass_endpoint.clone();
@@ -108,8 +122,7 @@ impl NeoApp {
             self.start_overpass_download(endpoint, query, overpass_bbox);
             self.show_download = false;
             self.download_state.bbox = None;
-            self.download_state.selecting = false;
-            self.bbox_drag = None;
+            self.cancel_download_bbox_select();
         }
         if actions.toggle_export {
             self.show_export = !self.show_export;

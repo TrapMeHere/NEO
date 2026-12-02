@@ -729,6 +729,7 @@ impl eframe::App for NeoApp {
             .find(|account| account.active)
             .map(|account| account.display_name.clone());
         let download_status = self.sync_status.clone();
+        let download_was_open = self.show_download;
         neo_ui::download_window(
             &ctx,
             &mut actions,
@@ -736,6 +737,9 @@ impl eframe::App for NeoApp {
             &mut self.download_state,
             &download_status,
         );
+        if download_was_open && !self.show_download {
+            self.cancel_download_bbox_select();
+        }
         neo_ui::export_window(&ctx, &mut actions, &mut self.show_export, &mut self.export_state);
         let has_pending_changes = self.editor.data().has_pending_changes();
         neo_ui::sync_window(

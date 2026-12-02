@@ -328,6 +328,7 @@
   "download.tab.bbox": "Прямоугольник",
   "download.tab.overpass": "Overpass",
   "download.select": "Выбрать область",
+  "download.select_hint": "Перетащите на карте, чтобы выбрать область",
   "download.download": "Скачать",
   "download.clear": "Очистить",
   "download.overpass.endpoint": "Overpass API",

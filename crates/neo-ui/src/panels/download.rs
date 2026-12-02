@@ -199,21 +199,20 @@ pub fn download_window(
         });
 }
 
-fn select_bbox_button(ui: &mut egui::Ui, selecting: bool) -> egui::Response {
-    ui.add(egui::Button::new(format!("{} {}", ph::CURSOR_CLICK, t("download.select"))).selected(selecting))
-}
-
 fn bbox_tab(ui: &mut egui::Ui, actions: &mut UiActions, state: &mut DownloadUiState) {
     if let Some(bbox) = state.bbox {
         ui.monospace(bbox.text());
+    } else {
+        ui.label(
+            RichText::new(t("download.select_hint"))
+                .size(12.0)
+                .color(Color32::from_rgb(150, 160, 174)),
+        );
     }
     ui.horizontal(|ui| {
-        if select_bbox_button(ui, state.selecting).clicked() {
-            actions.begin_bbox = true;
-        }
         if ui
             .add_enabled(
-                state.bbox.is_some() && !state.selecting,
+                state.bbox.is_some(),
                 egui::Button::new(format!("{} {}", ph::CLOUD_ARROW_DOWN, t("download.download"))),
             )
             .clicked()
@@ -255,9 +254,6 @@ fn overpass_tab(ui: &mut egui::Ui, actions: &mut UiActions, state: &mut Download
         ui.checkbox(&mut state.overpass_relations, t("download.overpass.relations"));
     });
     ui.horizontal(|ui| {
-        if select_bbox_button(ui, state.selecting).clicked() {
-            actions.begin_bbox = true;
-        }
         if ui
             .button(format!("{} {}", ph::MAGIC_WAND, t("download.overpass.build")))
             .clicked()
@@ -269,6 +265,12 @@ fn overpass_tab(ui: &mut egui::Ui, actions: &mut UiActions, state: &mut Download
                 RichText::new(bbox.text())
                     .size(11.0)
                     .monospace()
+                    .color(Color32::from_rgb(150, 160, 174)),
+            );
+        } else {
+            ui.label(
+                RichText::new(t("download.select_hint"))
+                    .size(11.0)
                     .color(Color32::from_rgb(150, 160, 174)),
             );
         }
@@ -285,9 +287,8 @@ fn overpass_tab(ui: &mut egui::Ui, actions: &mut UiActions, state: &mut Download
     );
 
     ui.horizontal(|ui| {
-        let can_download = !state.overpass_query.trim().is_empty()
-            && !state.overpass_endpoint.trim().is_empty()
-            && !state.selecting;
+        let can_download =
+            !state.overpass_query.trim().is_empty() && !state.overpass_endpoint.trim().is_empty();
         if ui
             .add_enabled(
                 can_download,

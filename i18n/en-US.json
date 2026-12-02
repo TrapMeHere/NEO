@@ -346,6 +346,7 @@
   "download.tab.bbox": "Bounding box",
   "download.tab.overpass": "Overpass",
   "download.select": "Select area",
+  "download.select_hint": "Drag on the map to select a range",
   "download.download": "Download",
   "download.clear": "Clear",
   "download.overpass.endpoint": "Overpass API",

@@ -288,7 +288,8 @@ impl NeoApp {
                         max_lat,
                     });
                 }
-                self.download_state.selecting = false;
+                // Stay in select mode while the download window is open so the range can be redrawn.
+                self.download_state.selecting = self.show_download;
                 ui.ctx().request_repaint();
             }
         }
