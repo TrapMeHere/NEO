@@ -896,13 +896,15 @@ fn install_fonts(ctx: &egui::Context) {
         }
     };
 
-    // Prefer system CJK so Chinese does not become tofu boxes when the distribution lacks fonts
+    // Prefer one system CJK face. Noto Sans CJK is the same coverage (~16 MB parsed
+    // into the process) and is only needed when the OS has no CJK font.
     let system_cjk = [
         r"C:\Windows\Fonts\msyh.ttc",
         r"C:\Windows\Fonts\simhei.ttf",
         r"C:\Windows\Fonts\Deng.ttf",
         r"C:\Windows\Fonts\simsun.ttc",
     ];
+    let mut have_cjk = false;
     for path in system_cjk {
         let Ok(bytes) = std::fs::read(path) else {
             continue;
@@ -912,16 +914,21 @@ fn install_fonts(ctx: &egui::Context) {
             std::sync::Arc::new(egui::FontData::from_owned(bytes)),
         );
         push_family(&mut fonts, "sys-cjk", true);
+        have_cjk = true;
         break;
     }
 
-    // External OFL fonts (shipped with the installer, not embedded in the exe)
+    // External OFL fonts (shipped with the installer, not embedded in the exe).
+    // Unifont stays as the last-resort fallback for code points the CJK face misses.
     let bundled = [
-        ("neo-cjk", "fonts/NotoSansCJKsc-Regular.otf", true),
-        ("neo-unifont", "fonts/unifont.otf", false),
-        ("neo-unifont-upper", "fonts/unifont_upper.otf", false),
+        ("neo-cjk", "fonts/NotoSansCJKsc-Regular.otf", true, true),
+        ("neo-unifont", "fonts/unifont.otf", false, false),
+        ("neo-unifont-upper", "fonts/unifont_upper.otf", false, false),
     ];
-    for (name, relative, front) in bundled {
+    for (name, relative, front, cjk) in bundled {
+        if cjk && have_cjk {
+            continue;
+        }
         let Some(bytes) = neo_style::read_asset(relative) else {
             continue;
         };
