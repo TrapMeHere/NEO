@@ -6,6 +6,8 @@
 
 use egui::{Color32, RichText};
 use egui_phosphor::regular as ph;
+use egui_table::{CellInfo, Column, HeaderCellInfo, Table, TableDelegate};
+use modern_egui::theme::{InputWidth, StyledButton, UiInputs};
 use neo_core::{ObjectId, ObjectKind};
 use neo_i18n::{t, tf};
 
@@ -48,16 +50,13 @@ pub fn sync_window(
                 ui.label(RichText::new(t("sync.no_account")).color(Color32::from_rgb(235, 170, 100)));
             }
             ui.add_space(4.0);
-            ui.add(
-                egui::TextEdit::singleline(comment)
-                    .desired_width(480.0)
-                    .hint_text(t("sync.comment")),
-            );
+            ui.text_input_hint_with_width(comment, t("sync.comment"), InputWidth::Fill);
+            let can_upload = account.is_some() && !busy && has_pending_changes;
             ui.horizontal(|ui| {
                 if ui
                     .add_enabled(
-                        account.is_some() && !busy && has_pending_changes,
-                        egui::Button::new(format!("{} {}", ph::CLOUD_ARROW_UP, t("sync.upload"))),
+                        can_upload,
+                        StyledButton::primary(format!("{} {}", ph::CLOUD_ARROW_UP, t("sync.upload"))),
                     )
                     .clicked()
                 {
@@ -65,8 +64,8 @@ pub fn sync_window(
                 }
                 if ui
                     .add_enabled(
-                        account.is_some() && !busy && has_pending_changes,
-                        egui::Button::new(format!("{} {}", ph::SELECTION, t("sync.upload_selected"))),
+                        can_upload,
+                        StyledButton::secondary(format!("{} {}", ph::SELECTION, t("sync.upload_selected"))),
                     )
                     .clicked()
                 {
@@ -103,22 +102,15 @@ pub fn sync_window(
                     RichText::new(tf("sync.conflicts", &[("n", &conflicts.len().to_string())]))
                         .color(Color32::from_rgb(235, 130, 110)),
                 );
-                egui::ScrollArea::vertical().max_height(120.0).show(ui, |ui| {
-                    for conflict in conflicts.iter().take(100) {
-                        let version = conflict.version.map(|v| format!(" v{v}")).unwrap_or_default();
-                        ui.horizontal(|ui| {
-                            ui.monospace(format!("{:?} {}{}", conflict.kind, conflict.id, version));
-                            if ui.small_button(t("sync.take_remote")).clicked() {
-                                actions.sync_take_remote = Some((conflict.kind, conflict.id));
-                            }
-                            if ui.small_button(t("sync.merge_remote")).clicked() {
-                                actions.sync_merge_remote = Some((conflict.kind, conflict.id));
-                            }
-                            if ui.small_button(t("sync.merge_geometry")).clicked() {
-                                actions.sync_merge_geometry = Some((conflict.kind, conflict.id));
-                            }
-                        });
-                    }
+                let rows = conflicts.len().min(100) as u64;
+                ui.allocate_ui(egui::vec2(ui.available_width(), 140.0), |ui| {
+                    let mut table = ConflictTable { conflicts, actions };
+                    Table::new()
+                        .id_salt("neo-sync-conflicts")
+                        .num_rows(rows)
+                        .columns(vec![Column::new(160.0).resizable(false), Column::new(280.0)])
+                        .headers(vec![])
+                        .show(ui, &mut table);
                 });
                 ui.horizontal(|ui| {
                     if ui
@@ -131,4 +123,39 @@ pub fn sync_window(
             }
             ui.add_space(4.0);
         });
+}
+
+struct ConflictTable<'a> {
+    conflicts: &'a [SyncConflict],
+    actions: &'a mut UiActions,
+}
+
+impl TableDelegate for ConflictTable<'_> {
+    fn header_cell_ui(&mut self, _ui: &mut egui::Ui, _cell: &HeaderCellInfo) {}
+
+    fn cell_ui(&mut self, ui: &mut egui::Ui, cell: &CellInfo) {
+        let Some(conflict) = self.conflicts.get(cell.row_nr as usize) else {
+            return;
+        };
+        if cell.col_nr == 0 {
+            let version = conflict.version.map(|v| format!(" v{v}")).unwrap_or_default();
+            ui.monospace(format!("{:?} {}{version}", conflict.kind, conflict.id));
+            return;
+        }
+        ui.horizontal(|ui| {
+            if ui.small_button(t("sync.take_remote")).clicked() {
+                self.actions.sync_take_remote = Some((conflict.kind, conflict.id));
+            }
+            if ui.small_button(t("sync.merge_remote")).clicked() {
+                self.actions.sync_merge_remote = Some((conflict.kind, conflict.id));
+            }
+            if ui.small_button(t("sync.merge_geometry")).clicked() {
+                self.actions.sync_merge_geometry = Some((conflict.kind, conflict.id));
+            }
+        });
+    }
+
+    fn default_row_height(&self) -> f32 {
+        28.0
+    }
 }

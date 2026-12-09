@@ -1,6 +1,7 @@
 //! search panel.
 
 use egui_phosphor::regular as ph;
+use egui_table::{CellInfo, Column, HeaderCellInfo, HeaderRow, Table, TableDelegate};
 use neo_core::{ObjectId, ObjectKind};
 use neo_i18n::{t, tf};
 use neo_store::DataSet;
@@ -88,19 +89,61 @@ pub fn search_window(
             }
             ui.label(tf("search.count", &[("n", &state.hits.len().to_string())]));
             ui.separator();
-            egui::ScrollArea::vertical()
-                .id_salt("neo-search-results")
-                .max_height(360.0)
-                .auto_shrink([false, true])
-                .show(ui, |ui| {
-                    for hit in &state.hits {
-                        if ui.selectable_label(false, &hit.label).clicked() {
-                            actions.select_objects = Some(vec![(hit.kind, hit.id)]);
-                            actions.focus_object = Some((hit.kind, hit.id));
-                        }
-                    }
-                });
+            let hits = &state.hits;
+            ui.allocate_ui(egui::vec2(ui.available_width(), 360.0), |ui| {
+                let mut table = SearchTable { hits, actions };
+                Table::new()
+                    .id_salt("neo-search-results")
+                    .num_rows(hits.len() as u64)
+                    .columns(vec![Column::new(88.0).resizable(false), Column::new(320.0)])
+                    .headers(vec![HeaderRow::new(24.0)])
+                    .highlight_hovered_row(true)
+                    .show(ui, &mut table);
+            });
         });
+}
+
+struct SearchTable<'a> {
+    hits: &'a [SearchHit],
+    actions: &'a mut UiActions,
+}
+
+impl TableDelegate for SearchTable<'_> {
+    fn header_cell_ui(&mut self, ui: &mut egui::Ui, cell: &HeaderCellInfo) {
+        let title = if cell.col_range.start == 0 {
+            t("search.query")
+        } else {
+            t("search.results")
+        };
+        ui.label(title);
+    }
+
+    fn cell_ui(&mut self, ui: &mut egui::Ui, cell: &CellInfo) {
+        let Some(hit) = self.hits.get(cell.row_nr as usize) else {
+            return;
+        };
+        let text = if cell.col_nr == 0 {
+            match hit.kind {
+                ObjectKind::Node => t("search.nodes"),
+                ObjectKind::Way => t("search.ways"),
+                ObjectKind::Relation => t("search.relations"),
+                ObjectKind::Changeset => "",
+            }
+        } else {
+            hit.label.as_str()
+        };
+        if ui
+            .add_sized(ui.available_size(), egui::Button::new(text).frame(false))
+            .clicked()
+        {
+            self.actions.select_objects = Some(vec![(hit.kind, hit.id)]);
+            self.actions.focus_object = Some((hit.kind, hit.id));
+        }
+    }
+
+    fn default_row_height(&self) -> f32 {
+        24.0
+    }
 }
 
 fn search_hits(data: &DataSet, query: &str, nodes: bool, ways: bool, relations: bool) -> Vec<SearchHit> {

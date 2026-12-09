@@ -4,7 +4,7 @@
 //! pulls [`MapGpu`] out of `Renderer::callback_resources`, uploads/updates the uniform in `prepare`,
 //! and issues draw calls into egui's own render pass in `paint`.
 //!
-//! Key constraints (docs/05 §2.4, calibrated against wgpu 30 / egui-wgpu 0.36.2):
+//! Key constraints (docs/05 §2.4, calibrated against wgpu 30 / egui-wgpu 0.38.0):
 //! * The pipeline's color format must equal `RenderState::target_format`;
 //! * The pipeline's sample_count must equal `RendererOptions::msaa_samples`
 //!   (eframe uses `NativeOptions::multisampling`; both `0` and `1` mean "off");

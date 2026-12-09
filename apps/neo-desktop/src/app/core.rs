@@ -21,8 +21,8 @@ impl NeoApp {
     /// journal (if any), and loads the initial data
     pub fn new(cc: &eframe::CreationContext<'_>) -> Result<Self> {
         let render_state = cc.wgpu_render_state.as_ref().context(t("app.error.no_wgpu"))?;
-        neo_ui::apply_modern_style(&cc.egui_ctx);
         install_fonts(&cc.egui_ctx);
+        neo_ui::apply_modern_style(&cc.egui_ctx);
         let device = render_state.device.clone();
         // wgpu's default uncaught-error handler panics; log instead so the user can at least save
         // data and see the error, rather than the process vanishing with no console

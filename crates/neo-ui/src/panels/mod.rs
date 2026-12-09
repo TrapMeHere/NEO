@@ -89,6 +89,17 @@ pub enum RelationMemberEdit {
         /// Member index.
         index: usize,
     },
+    /// Move the member from one index to another (`egui_dnd` drop).
+    ///
+    /// `to` follows [`egui_dnd::utils::shift_vec`]: it may be `members.len()`.
+    Reorder {
+        /// Relation ID.
+        relation: ObjectId,
+        /// Index of the member that was dragged.
+        from: usize,
+        /// Index it should be inserted at after removal.
+        to: usize,
+    },
     /// Change the member role.
     SetRole {
         /// Relation ID.

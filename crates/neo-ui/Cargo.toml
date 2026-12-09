@@ -17,6 +17,9 @@ neo-i18n = { workspace = true }
 neo-style = { workspace = true }
 egui = { workspace = true }
 egui-phosphor = { workspace = true }
+egui_dnd = { workspace = true }
+egui_table = { workspace = true }
+modern-egui = { workspace = true }
 
 [lints]
 workspace = true

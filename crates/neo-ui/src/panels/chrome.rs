@@ -1,50 +1,33 @@
 //! chrome panel.
 
-use egui::{Color32, FontId, RichText, Stroke, Ui};
+use egui::{Color32, RichText, Ui};
 use egui_phosphor::regular as ph;
+use modern_egui::theme::{self, Palette};
 use neo_i18n::t;
 
 use super::{UiActions, UiMode, UiState};
 
-/// Modern dark theme (JOSM blue as the accent color).
+/// Dark theme from `modern-egui`, with the existing JOSM blue kept as the accent.
 pub fn apply_modern_style(ctx: &egui::Context) {
-    let mut visuals = egui::Visuals::dark();
     let accent = Color32::from_rgb(72, 150, 240);
-    let panel = Color32::from_rgb(34, 38, 44);
-    visuals.panel_fill = panel;
-    visuals.window_fill = Color32::from_rgb(38, 42, 49);
-    visuals.extreme_bg_color = Color32::from_rgb(24, 27, 32);
-    visuals.faint_bg_color = Color32::from_rgb(43, 48, 56);
-    visuals.selection.bg_fill = accent.gamma_multiply(0.35);
-    visuals.selection.stroke = Stroke::new(1.0, accent);
-    visuals.widgets.noninteractive.bg_fill = panel;
-    visuals.widgets.inactive.bg_fill = Color32::from_rgb(45, 50, 58);
-    visuals.widgets.hovered.bg_fill = Color32::from_rgb(54, 61, 71);
-    visuals.widgets.active.bg_fill = accent.gamma_multiply(0.55);
-    visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, Color32::from_rgb(205, 211, 219));
-    visuals.widgets.hovered.fg_stroke = Stroke::new(1.0, Color32::from_rgb(235, 240, 246));
-    visuals.hyperlink_color = accent;
-    ctx.set_visuals_of(egui::Theme::Dark, visuals.clone());
-    ctx.set_visuals_of(egui::Theme::Light, visuals);
+    let dark = Palette {
+        bg: Color32::from_rgb(24, 27, 32),
+        surface: Color32::from_rgb(34, 38, 44),
+        surface_alt: Color32::from_rgb(43, 48, 56),
+        elevated: Color32::from_rgb(38, 42, 49),
+        accent,
+        accent_hover: Color32::from_rgb(110, 176, 246),
+        accent_active: Color32::from_rgb(48, 118, 214),
+        on_accent: Color32::WHITE,
+        text: Color32::from_rgb(205, 211, 219),
+        text_strong: Color32::from_rgb(235, 240, 246),
+        ..Palette::dark()
+    };
+    theme::apply_with(ctx, dark, Palette::light());
     ctx.set_theme(egui::Theme::Dark);
-    ctx.all_styles_mut(|style| {
-        style.spacing.item_spacing = egui::vec2(8.0, 6.0);
-        style.spacing.button_padding = egui::vec2(8.0, 4.0);
-        style.spacing.interact_size.y = 26.0;
-        style.spacing.menu_margin = egui::Margin::same(6);
-        style
-            .text_styles
-            .insert(egui::TextStyle::Heading, FontId::proportional(15.0));
-        style
-            .text_styles
-            .insert(egui::TextStyle::Body, FontId::proportional(13.5));
-        style
-            .text_styles
-            .insert(egui::TextStyle::Button, FontId::proportional(13.5));
-        style
-            .text_styles
-            .insert(egui::TextStyle::Monospace, FontId::monospace(12.5));
-    });
+    // egui 0.38 paints orange "Unaligned" labels on every non-pixel-aligned
+    // rect in debug builds. That overlay is for egui authors, not the editor.
+    ctx.all_styles_mut(|style| style.debug.show_unaligned = false);
 }
 
 // ---------------------------------------------------------------------------

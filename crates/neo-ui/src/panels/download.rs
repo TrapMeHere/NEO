@@ -2,6 +2,7 @@
 
 use egui::{Color32, RichText};
 use egui_phosphor::regular as ph;
+use modern_egui::theme::StyledButton;
 use neo_i18n::t;
 
 use super::UiActions;
@@ -213,7 +214,7 @@ fn bbox_tab(ui: &mut egui::Ui, actions: &mut UiActions, state: &mut DownloadUiSt
         if ui
             .add_enabled(
                 state.bbox.is_some(),
-                egui::Button::new(format!("{} {}", ph::CLOUD_ARROW_DOWN, t("download.download"))),
+                StyledButton::primary(format!("{} {}", ph::CLOUD_ARROW_DOWN, t("download.download"))),
             )
             .clicked()
         {
@@ -292,7 +293,7 @@ fn overpass_tab(ui: &mut egui::Ui, actions: &mut UiActions, state: &mut Download
         if ui
             .add_enabled(
                 can_download,
-                egui::Button::new(format!("{} {}", ph::CLOUD_ARROW_DOWN, t("download.download"))),
+                StyledButton::primary(format!("{} {}", ph::CLOUD_ARROW_DOWN, t("download.download"))),
             )
             .clicked()
         {

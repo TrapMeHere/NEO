@@ -898,6 +898,7 @@ impl NeoApp {
                 | RelationMemberEdit::Remove { relation, .. }
                 | RelationMemberEdit::MoveUp { relation, .. }
                 | RelationMemberEdit::MoveDown { relation, .. }
+                | RelationMemberEdit::Reorder { relation, .. }
                 | RelationMemberEdit::SetRole { relation, .. } => *relation,
             };
             match self.editor.relation_members(relation) {
@@ -956,6 +957,13 @@ impl NeoApp {
                         RelationMemberEdit::MoveDown { index, .. } => {
                             if index + 1 < members.len() {
                                 members.swap(index, index + 1);
+                            } else {
+                                changed = false;
+                            }
+                        }
+                        RelationMemberEdit::Reorder { from, to, .. } => {
+                            if from != to && from < members.len() && to <= members.len() {
+                                egui_dnd::utils::shift_vec(from, to, &mut members);
                             } else {
                                 changed = false;
                             }

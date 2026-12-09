@@ -2,6 +2,7 @@
 
 use egui::{Color32, FontId, RichText, Stroke, Ui};
 use egui_phosphor::regular as ph;
+use modern_egui::theme::{UiPanels, UiText};
 use neo_core::{ObjectId, ObjectKind};
 use neo_i18n::{t, tf};
 use neo_store::{DataSet, Referrers};
@@ -540,7 +541,8 @@ pub(super) fn relation_members_editor(
     let Some(members) = data.relations.members_of(handle) else {
         return;
     };
-    egui::Frame::group(ui.style()).show(ui, |ui| {
+    ui.card(|ui| {
+        ui.set_min_width(ui.available_width());
         ui.horizontal(|ui| {
             ui.label(RichText::new(t("members.relation")).size(11.0).strong());
             ui.label(t("members.role"));
@@ -562,58 +564,74 @@ pub(super) fn relation_members_editor(
             .max_height(180.0)
             .auto_shrink([false, true])
             .show(ui, |ui| {
-                for (index, member) in members.iter().take(500).enumerate() {
-                    let (member_kind, member_id) = match member.target.kind {
-                        ObjectKind::Node => {
-                            (ph::CIRCLE, member.target.as_node().and_then(|h| data.nodes.id(h)))
-                        }
-                        ObjectKind::Way => {
-                            (ph::POLYGON, member.target.as_way().and_then(|h| data.ways.id(h)))
-                        }
-                        ObjectKind::Relation => (
-                            ph::TREE_STRUCTURE,
-                            member.target.as_relation().and_then(|h| data.relations.id(h)),
-                        ),
-                        ObjectKind::Changeset => (ph::CLOCK, None),
-                    };
-                    let role = data.resolve(member.role);
-                    let id_text = member_id
-                        .map(|id| id.to_string())
-                        .unwrap_or_else(|| "?".to_owned());
-                    ui.horizontal(|ui| {
-                        ui.monospace(format!("{member_kind} {id_text}"));
-                        if let Some((_, edit_index, buffer)) = &mut tags_editor.member_role_edit
-                            && *edit_index == index
-                        {
-                            let response = ui.add(egui::TextEdit::singleline(buffer).desired_width(70.0));
-                            let commit = response.lost_focus();
-                            if commit {
-                                let role = buffer.clone();
-                                tags_editor.member_role_edit = None;
-                                actions.relation_member_edit = Some(RelationMemberEdit::SetRole {
-                                    relation: id,
-                                    index,
-                                    role,
-                                });
+                let shown = members.len().min(500);
+                let response = egui_dnd::dnd(ui, ui.make_persistent_id(("neo-members", id.0)))
+                    .with_drag_axis(egui_dnd::DragAxis::Vertical)
+                    .show(0..shown, |ui, index, handle, _state| {
+                        let member = &members[index];
+                        let (member_kind, member_id) = match member.target.kind {
+                            ObjectKind::Node => {
+                                (ph::CIRCLE, member.target.as_node().and_then(|h| data.nodes.id(h)))
                             }
-                            return;
-                        }
-                        ui.label(format!("[{role}]"));
-                        if ui.small_button(ph::PENCIL_SIMPLE).clicked() {
-                            tags_editor.member_role_edit = Some((id, index, role.to_owned()));
-                        }
-                        if ui.small_button(ph::ARROW_UP).clicked() && index > 0 {
-                            actions.relation_member_edit =
-                                Some(RelationMemberEdit::MoveUp { relation: id, index });
-                        }
-                        if ui.small_button(ph::ARROW_DOWN).clicked() && index + 1 < members.len() {
-                            actions.relation_member_edit =
-                                Some(RelationMemberEdit::MoveDown { relation: id, index });
-                        }
-                        if ui.small_button(ph::X).clicked() {
-                            actions.relation_member_edit =
-                                Some(RelationMemberEdit::Remove { relation: id, index });
-                        }
+                            ObjectKind::Way => {
+                                (ph::POLYGON, member.target.as_way().and_then(|h| data.ways.id(h)))
+                            }
+                            ObjectKind::Relation => (
+                                ph::TREE_STRUCTURE,
+                                member.target.as_relation().and_then(|h| data.relations.id(h)),
+                            ),
+                            ObjectKind::Changeset => (ph::CLOCK, None),
+                        };
+                        let role = data.resolve(member.role);
+                        let id_text = member_id
+                            .map(|id| id.to_string())
+                            .unwrap_or_else(|| "?".to_owned());
+                        ui.horizontal(|ui| {
+                            handle.ui(ui, |ui| {
+                                ui.label(ph::DOTS_SIX_VERTICAL);
+                            });
+                            ui.monospace(format!("{member_kind} {id_text}"));
+                            if let Some((_, edit_index, buffer)) = &mut tags_editor.member_role_edit
+                                && *edit_index == index
+                            {
+                                let response = ui.add(egui::TextEdit::singleline(buffer).desired_width(70.0));
+                                let commit = response.lost_focus();
+                                if commit {
+                                    let role = buffer.clone();
+                                    tags_editor.member_role_edit = None;
+                                    actions.relation_member_edit = Some(RelationMemberEdit::SetRole {
+                                        relation: id,
+                                        index,
+                                        role,
+                                    });
+                                }
+                                return;
+                            }
+                            ui.label(format!("[{role}]"));
+                            if ui.small_button(ph::PENCIL_SIMPLE).clicked() {
+                                tags_editor.member_role_edit = Some((id, index, role.to_owned()));
+                            }
+                            if ui.small_button(ph::ARROW_UP).clicked() && index > 0 {
+                                actions.relation_member_edit =
+                                    Some(RelationMemberEdit::MoveUp { relation: id, index });
+                            }
+                            if ui.small_button(ph::ARROW_DOWN).clicked() && index + 1 < members.len() {
+                                actions.relation_member_edit =
+                                    Some(RelationMemberEdit::MoveDown { relation: id, index });
+                            }
+                            if ui.small_button(ph::X).clicked() {
+                                actions.relation_member_edit =
+                                    Some(RelationMemberEdit::Remove { relation: id, index });
+                            }
+                        });
+                    });
+                if let Some(update) = response.final_update()
+                    && update.from != update.to
+                {
+                    actions.relation_member_edit = Some(RelationMemberEdit::Reorder {
+                        relation: id,
+                        from: update.from,
+                        to: update.to,
                     });
                 }
             });
@@ -634,7 +652,7 @@ pub(super) fn relation_name(
 fn section_header(ui: &mut Ui, icon: &str, title: &str, add_actions: impl FnOnce(&mut Ui)) {
     ui.add_space(6.0);
     ui.horizontal(|ui| {
-        ui.label(RichText::new(format!("{icon}  {title}")).strong().size(13.0));
+        ui.section_title(format!("{icon}  {title}"));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), add_actions);
     });
     ui.separator();
