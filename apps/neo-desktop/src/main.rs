@@ -217,8 +217,10 @@ fn windows_gpu_is_amd() -> bool {
                 let flags = u32::from_le_bytes(desc[304..308].try_into().unwrap_or([0; 4]));
                 let name = String::from_utf16_lossy(
                     &desc[..256]
-                        .chunks_exact(2)
-                        .map(|c| u16::from_le_bytes([c[0], c[1]]))
+                        .as_chunks::<2>()
+                        .0
+                        .iter()
+                        .map(|c| u16::from_le_bytes(*c))
                         .take_while(|unit| *unit != 0)
                         .collect::<Vec<_>>(),
                 )
