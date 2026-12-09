@@ -16,8 +16,8 @@ authors = ["NEO contributors"]
 webbrowser = "1.0"
 url = "2"
 base64 = "0.23"
-sha2 = "0.10"
-rand = "0.9"
+sha2 = "0.11"
+rand = "0.10"
 # ---- internal crates ----
 neo-core = { path = "crates/neo-core" }
 neo-osm = { path = "crates/neo-osm" }
@@ -58,7 +58,7 @@ pollster = "1.0"
 puffin = "0.20"
 quick-xml = "0.42"
 rayon = "1.12"
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 reqwest = { version = "0.13", features = ["json", "multipart"] }
 rfd = "0.18"
 rstar = "0.14"

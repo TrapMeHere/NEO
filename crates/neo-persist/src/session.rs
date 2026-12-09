@@ -384,7 +384,10 @@ pub fn read_joz(path: impl AsRef<Path>, extract_dir: impl AsRef<Path>) -> Result
         let mut entry = archive
             .by_index(index)
             .map_err(|e| SessionError::Zip(e.to_string()))?;
-        let name = entry.name().to_owned();
+        let name = entry
+            .name()
+            .map_err(|e| SessionError::Zip(e.to_string()))?
+            .into_owned();
         if name == "session.jos" {
             if entry.size() > MAX_JOZ_SESSION_BYTES {
                 return Err(SessionError::Zip("session.jos is too large".into()));

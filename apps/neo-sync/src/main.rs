@@ -171,7 +171,7 @@ fn start_oauth(state: &mut State, client_id: String, redirect_uri: String) -> Sy
     let config = OAuthConfig::openstreetmap(client_id, redirect);
     let pkce = Pkce::generate();
     let state_token = {
-        use rand::RngCore as _;
+        use rand::Rng as _;
         let mut bytes = [0u8; 32];
         rand::rng().fill_bytes(&mut bytes);
         bytes.iter().map(|b| format!("{b:02x}")).collect::<String>()

@@ -52,7 +52,10 @@ pub fn open_package(bytes: &[u8], developer_mode: bool) -> Result<OpenedPackage,
         let file = archive
             .by_index(i)
             .map_err(|err| PluginError::Manifest(err.to_string()))?;
-        let name = file.name().to_owned();
+        let name = file
+            .name()
+            .map_err(|err| PluginError::Manifest(err.to_string()))?
+            .into_owned();
         if name.contains("..") || name.starts_with('/') || name.starts_with('\\') || name.contains('\\') {
             return Err(PluginError::Manifest(format!("path escapes package: {name}")));
         }
