@@ -350,7 +350,6 @@
   "download.title": "下载",
   "download.tab.bbox": "框选下载",
   "download.tab.overpass": "Overpass 下载",
-  "download.select": "框选",
   "download.select_hint": "在地图上拖拽框选范围",
   "download.download": "下载",
   "download.clear": "清除",

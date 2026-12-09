@@ -328,7 +328,6 @@
   "download.title": "다운로드",
   "download.tab.bbox": "경계 상자",
   "download.tab.overpass": "Overpass",
-  "download.select": "영역 선택",
   "download.select_hint": "지도에서 드래그하여 범위 선택",
   "download.download": "다운로드",
   "download.clear": "지우기",
