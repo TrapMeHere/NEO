@@ -121,6 +121,7 @@ impl NeoApp {
             validation: None,
             last_autosave: Instant::now(),
             settings: neo_ui::SettingsUiState::default(),
+            theme_applied: neo_ui::UiTheme::Dark,
             open_rx: None,
             open_busy: false,
             autosave_busy: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
@@ -175,6 +176,11 @@ impl NeoApp {
         app.settings.data_dir = data_dir().display().to_string();
         if let Some(value) = state.autosave_secs {
             app.settings.autosave_secs = value.clamp(10, 600);
+        }
+        if let Some(code) = state.theme.as_deref() {
+            app.settings.theme = neo_ui::UiTheme::from_code(code);
+            app.theme_applied = app.settings.theme;
+            cc.egui_ctx.set_theme(app.settings.theme.preference());
         }
         if let Some(skip) = state.skip_unsaved_confirm {
             app.skip_unsaved_confirm = skip;
@@ -332,6 +338,7 @@ impl NeoApp {
             label: String::new(),
             autosave_secs: Some(self.settings.autosave_secs),
             language: Some(neo_i18n::current_language().code().to_owned()),
+            theme: Some(self.settings.theme.code().to_owned()),
             simplify_px: Some(self.settings.simplify_px),
             draw_snap_enabled: Some(self.settings.draw_snap_enabled),
             draw_snap_radius_px: Some(self.settings.draw_snap_radius_px),

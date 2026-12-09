@@ -38,7 +38,7 @@ pub use plugins::{PluginUiState, PluginView, plugins_window};
 pub use presets::{ecosystem_window, help_window};
 pub use relation::{RelationEditorState, relation_window};
 pub use search::{SearchHit, SearchUiState, search_window};
-pub use settings::{AccountView, SHORTCUT_ACTIONS, SettingsTab, SettingsUiState, settings_window};
+pub use settings::{AccountView, SHORTCUT_ACTIONS, SettingsTab, SettingsUiState, UiTheme, settings_window};
 pub use side::{ValidationItem, ValidationView, layer_info_window, right_side_panel, status_bar};
 pub use sync::{SyncConflict, sync_window};
 

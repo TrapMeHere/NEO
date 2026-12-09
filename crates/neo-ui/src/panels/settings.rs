@@ -9,7 +9,7 @@ use super::UiActions;
 /// Settings category.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SettingsTab {
-    /// General (language, autosave).
+    /// General (theme, autosave).
     General,
     /// Language.
     Language,
@@ -84,6 +84,47 @@ fn default_shortcuts() -> std::collections::BTreeMap<String, String> {
     .collect()
 }
 
+/// Color theme chosen on the General settings page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum UiTheme {
+    /// Light text on the JOSM-blue dark surfaces.
+    #[default]
+    Dark,
+    /// Dark text on a light background.
+    Light,
+    /// Follow the operating system.
+    System,
+}
+
+impl UiTheme {
+    /// egui preference that matches this choice.
+    pub fn preference(self) -> egui::ThemePreference {
+        match self {
+            Self::Dark => egui::ThemePreference::Dark,
+            Self::Light => egui::ThemePreference::Light,
+            Self::System => egui::ThemePreference::System,
+        }
+    }
+
+    /// Parse a persisted code. Unknown values stay dark.
+    pub fn from_code(code: &str) -> Self {
+        match code {
+            "light" => Self::Light,
+            "system" => Self::System,
+            _ => Self::Dark,
+        }
+    }
+
+    /// Code written into the settings file.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Dark => "dark",
+            Self::Light => "light",
+            Self::System => "system",
+        }
+    }
+}
+
 /// UI state of the settings window (held by the app layer, persisted across frames).
 #[derive(Clone, Debug)]
 pub struct SettingsUiState {
@@ -99,6 +140,8 @@ pub struct SettingsUiState {
     pub accounts: Vec<AccountView>,
     /// Currently selected account id.
     pub selected: Option<String>,
+    /// Color theme.
+    pub theme: UiTheme,
     /// Autosave interval (seconds).
     pub autosave_secs: u64,
     /// Prompt if there are unsaved edits when closing a layer or the app.
@@ -128,6 +171,7 @@ impl Default for SettingsUiState {
             login_status: String::new(),
             accounts: Vec::new(),
             selected: None,
+            theme: UiTheme::Dark,
             autosave_secs: 60,
             confirm_unsaved: true,
             simplify_px: 1.5,
@@ -186,7 +230,7 @@ pub fn settings_window(
                     egui::ScrollArea::vertical().max_height(500.0).show(ui, |ui| {
                         ui.set_min_width(500.0);
                         match state.tab {
-                            SettingsTab::General => settings_general(ui, actions, state),
+                            SettingsTab::General => settings_general(ui, state),
                             SettingsTab::Language => settings_language(ui, actions),
                             SettingsTab::Account => settings_account(ui, actions, state),
                             SettingsTab::Editing => settings_editing(ui, state),
@@ -201,28 +245,18 @@ pub fn settings_window(
         });
 }
 
-fn settings_general(ui: &mut Ui, actions: &mut UiActions, state: &mut SettingsUiState) {
+fn settings_general(ui: &mut Ui, state: &mut SettingsUiState) {
     ui.heading(t("settings.general"));
     ui.add_space(6.0);
+    ui.label(t("settings.general.theme"));
     ui.horizontal_wrapped(|ui| {
-        for (lang, key) in [
-            (neo_i18n::Lang::EnUs, "menu.language.en"),
-            (neo_i18n::Lang::ZhCn, "menu.language.zh"),
-            (neo_i18n::Lang::ZhTw, "menu.language.zh_tw"),
-            (neo_i18n::Lang::Fr, "menu.language.fr"),
-            (neo_i18n::Lang::De, "menu.language.de"),
-            (neo_i18n::Lang::Ru, "menu.language.ru"),
-            (neo_i18n::Lang::ArEg, "menu.language.ar"),
-            (neo_i18n::Lang::Vi, "menu.language.vi"),
-            (neo_i18n::Lang::Ja, "menu.language.ja"),
-            (neo_i18n::Lang::Ko, "menu.language.ko"),
-            (neo_i18n::Lang::Ms, "menu.language.ms"),
+        for (theme, key) in [
+            (UiTheme::Dark, "settings.theme.dark"),
+            (UiTheme::Light, "settings.theme.light"),
+            (UiTheme::System, "settings.theme.system"),
         ] {
-            if ui
-                .selectable_label(neo_i18n::current_language() == lang, t(key))
-                .clicked()
-            {
-                actions.set_language = Some(lang);
+            if ui.selectable_label(state.theme == theme, t(key)).clicked() {
+                state.theme = theme;
             }
         }
     });

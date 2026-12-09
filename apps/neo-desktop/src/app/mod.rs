@@ -101,6 +101,9 @@ struct AppState {
     /// UI language saved by the user; `None` means auto-detect from the OS locale.
     #[serde(default)]
     language: Option<String>,
+    /// Color theme: `dark`, `light`, or `system`.
+    #[serde(default)]
+    theme: Option<String>,
     /// Way simplification tolerance (pixels)
     #[serde(default)]
     simplify_px: Option<f64>,
@@ -503,6 +506,8 @@ pub struct NeoApp {
     last_autosave: Instant,
     /// Settings window state
     settings: neo_ui::SettingsUiState,
+    /// Theme last applied to egui. Differs from [`Self::settings`] after the user picks a new one.
+    theme_applied: neo_ui::UiTheme,
     /// Background result of opening a dataset (PBF/XML import does not block
     /// the UI)
     open_rx: Option<Receiver<OpenResult>>,
@@ -762,6 +767,11 @@ impl eframe::App for NeoApp {
         let want_skip = !self.settings.confirm_unsaved;
         if want_skip != self.skip_unsaved_confirm {
             self.skip_unsaved_confirm = want_skip;
+            self.persist_state();
+        }
+        if self.settings.theme != self.theme_applied {
+            ui.ctx().set_theme(self.settings.theme.preference());
+            self.theme_applied = self.settings.theme;
             self.persist_state();
         }
         self.draw_unsaved_prompt(&ctx);
