@@ -860,10 +860,11 @@ impl NeoApp {
                         } else {
                             self.pending_delete = None;
                             let reaped = plan.reaped_ways.len();
-                            let total = wanted.len();
+                            let total = plan.targets.len();
+                            let clear_selection = plan.targets.clone();
                             match self.editor.execute_batch(plan.commands) {
                                 Ok(()) => {
-                                    for (kind, id) in &wanted {
+                                    for (kind, id) in &clear_selection {
                                         self.editor.selection_mut().remove(*kind, *id);
                                     }
                                     self.status = if reaped == 0 {

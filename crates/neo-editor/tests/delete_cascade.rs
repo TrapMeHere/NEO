@@ -174,6 +174,103 @@ fn deleting_way_drops_parent_relation_membership_instead_of_refusing() {
         editor.data().change_state(ObjectKind::Way, ObjectId(10)),
         ChangeState::Deleted
     );
+    // Exclusive untagged geometry nodes of the deleted way are cleaned up with it.
+    assert_eq!(
+        editor.data().change_state(ObjectKind::Node, ObjectId(1)),
+        ChangeState::Deleted
+    );
+    assert_eq!(
+        editor.data().change_state(ObjectKind::Node, ObjectId(2)),
+        ChangeState::Deleted
+    );
+}
+
+#[test]
+fn deleting_way_removes_exclusive_untagged_nodes_but_keeps_shared_tagged_or_related() {
+    let mut editor = Editor::new(DataSet::new());
+    for id in 1..=5 {
+        add_node(&mut editor, id);
+    }
+    // Way 10: nodes 1-2-3. Node 3 is shared with way 11.
+    add_way(&mut editor, 10, &[1, 2, 3]);
+    add_way(&mut editor, 11, &[3, 4, 5]);
+    // Tag node 2 so it survives as a standalone POI after the way goes away.
+    editor
+        .execute(Box::new(neo_editor::SetTags::new(
+            ObjectKind::Node,
+            ObjectId(2),
+            vec![("highway".into(), "crossing".into())],
+        )))
+        .unwrap();
+    // Node 1 is also a relation member → keep.
+    add_relation(
+        &mut editor,
+        20,
+        vec![member(ObjectKind::Node, 1, "label")],
+    );
+
+    let plan = plan_delete(&mut editor, &[(ObjectKind::Way, ObjectId(10))]).unwrap();
+    editor.execute_batch(plan.commands).unwrap();
+
+    assert_eq!(
+        editor.data().change_state(ObjectKind::Way, ObjectId(10)),
+        ChangeState::Deleted
+    );
+    // No exclusive untagged geometry nodes on way 10 (1 related, 2 tagged, 3 shared).
+    assert_ne!(
+        editor.data().change_state(ObjectKind::Node, ObjectId(1)),
+        ChangeState::Deleted
+    );
+    assert_ne!(
+        editor.data().change_state(ObjectKind::Node, ObjectId(2)),
+        ChangeState::Deleted
+    );
+    assert_ne!(
+        editor.data().change_state(ObjectKind::Node, ObjectId(3)),
+        ChangeState::Deleted
+    );
+    assert_eq!(node_ids(&editor, 11), vec![ObjectId(3), ObjectId(4), ObjectId(5)]);
+}
+
+#[test]
+fn deleting_way_deletes_exclusive_untagged_geometry_nodes() {
+    let mut editor = Editor::new(DataSet::new());
+    for id in 1..=3 {
+        add_node(&mut editor, id);
+    }
+    add_way(&mut editor, 10, &[1, 2, 3]);
+
+    let plan = plan_delete(&mut editor, &[(ObjectKind::Way, ObjectId(10))]).unwrap();
+    assert!(
+        plan.targets.contains(&(ObjectKind::Node, ObjectId(1)))
+            && plan.targets.contains(&(ObjectKind::Node, ObjectId(2)))
+            && plan.targets.contains(&(ObjectKind::Node, ObjectId(3))),
+        "orphan geometry nodes must be in the delete plan: {:?}",
+        plan.targets
+    );
+    editor.execute_batch(plan.commands).unwrap();
+
+    for id in 1..=3 {
+        assert_eq!(
+            editor.data().change_state(ObjectKind::Node, ObjectId(id)),
+            ChangeState::Deleted,
+            "node {id}"
+        );
+    }
+    assert_eq!(
+        editor.data().change_state(ObjectKind::Way, ObjectId(10)),
+        ChangeState::Deleted
+    );
+
+    editor.undo().unwrap();
+    for id in 1..=3 {
+        assert_eq!(
+            editor.data().change_state(ObjectKind::Node, ObjectId(id)),
+            ChangeState::Added,
+            "node {id} restored"
+        );
+    }
+    assert_eq!(node_ids(&editor, 10), vec![ObjectId(1), ObjectId(2), ObjectId(3)]);
 }
 
 #[test]
@@ -218,6 +315,11 @@ fn selecting_node_together_with_its_way_deletes_both() {
     );
     assert_eq!(
         editor.data().change_state(ObjectKind::Node, ObjectId(1)),
+        ChangeState::Deleted
+    );
+    // The other exclusive geometry node of the way is harvested too.
+    assert_eq!(
+        editor.data().change_state(ObjectKind::Node, ObjectId(2)),
         ChangeState::Deleted
     );
     assert_eq!(editor.history().undo_len(), undo_before + 1);

@@ -58,6 +58,9 @@ impl std::fmt::Debug for DeletePlan {
 ///
 /// * A node still referenced by a way -> remove it from that way's node sequence; if fewer than 2 nodes remain,
 ///   delete the way as well (counted in [`DeletePlan::reaped_ways`]; the caller should notify the user).
+/// * Deleting a way also deletes its **orphan** child nodes: nodes that are used only by ways in the delete
+///   set, are not relation members, and carry no tags (JOSM/iD geometry-cleanup semantics). Shared, tagged,
+///   or relation-member nodes are kept.
 /// * A node / way / relation still referenced by a relation -> drop that member from the member list.
 /// * The order is fixed: fix relation members -> fix way nodes -> delete ways -> delete nodes -> delete relations.
 ///   This order guarantees every command's `precheck` passes during batch execution.
@@ -116,6 +119,9 @@ pub fn plan_delete(
             });
         }
     }
+
+    // 0. When deleting ways, also delete geometry-only child nodes that belong solely to those ways.
+    harvest_orphan_way_nodes(editor, &ways, &mut nodes);
 
     // 1. Find ways that reference a deleted node but are not themselves in the delete set (these ways need node removal or full deletion).
     let mut shrink_candidates: BTreeSet<ObjectId> = BTreeSet::new();
@@ -257,5 +263,50 @@ fn vanishes(
         ObjectKind::Way => ways.contains(&id) || reaped.contains(&id),
         ObjectKind::Relation => relations.contains(&id),
         ObjectKind::Changeset => false,
+    }
+}
+
+/// Add untagged, non-relation child nodes that are used only by `ways` into `nodes`.
+fn harvest_orphan_way_nodes(editor: &Editor, ways: &BTreeSet<ObjectId>, nodes: &mut BTreeSet<ObjectId>) {
+    if ways.is_empty() {
+        return;
+    }
+    let data = editor.data();
+    let referrers = editor.referrers();
+    let mut candidates: BTreeSet<ObjectId> = BTreeSet::new();
+    for way_id in ways {
+        let Some(handle) = data.way_handle(*way_id) else {
+            continue;
+        };
+        for node_id in data.way_node_ids(handle) {
+            if !nodes.contains(&node_id) {
+                candidates.insert(node_id);
+            }
+        }
+    }
+    for node_id in candidates {
+        let Some(handle) = data.node_handle(node_id) else {
+            continue;
+        };
+        // Shared with a way that is not being deleted → keep (junction / connection).
+        let shared_outside = referrers.ways_of_node(handle).iter().any(|&way_handle| {
+            data.ways
+                .id(way_handle)
+                .is_some_and(|parent| !ways.contains(&parent))
+        });
+        if shared_outside {
+            continue;
+        }
+        // Relation membership or tags → keep (POI / stop / barrier on the way).
+        if !referrers.relations_of_node(handle).is_empty() {
+            continue;
+        }
+        let tagged = data
+            .node_view(handle)
+            .is_some_and(|view| !view.tag_pairs.is_empty());
+        if tagged {
+            continue;
+        }
+        nodes.insert(node_id);
     }
 }
