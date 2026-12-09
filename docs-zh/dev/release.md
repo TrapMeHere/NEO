@@ -19,7 +19,7 @@
 
 | Workflow | 触发 | 内容 |
 |---|---|---|
-| `.github/workflows/ci.yml` | push / PR | fmt、clippy、workspace 测试、i18n、release 构建、mdBook 构建（英文 + 中文） |
+| `.github/workflows/ci.yml` | push / PR；每周一次 `--all-features` | fmt、clippy、workspace 测试、i18n。`--all-features` 和 mdBook 只在相关文件变更时运行 |
 | `.github/workflows/release.yml` | tag `v*` | 校验 tag = Cargo version → 测试 → 构建 Windows release → 打包 zip + sha256 → GitHub Release |
 | `.github/workflows/pages.yml` | push master（docs / docs-zh / site / theme / book.toml 变更）/ 手动 | 构建中英双语 mdBook（`docs/` → `/en/`，`docs-zh/` → `/zh/`）→ GitHub Pages |
 

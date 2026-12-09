@@ -5,20 +5,77 @@ on:
     branches: [main, master]
   pull_request:
   workflow_dispatch:
+  schedule:
+    # Weekly compile of the full feature set. Monday 02:00 UTC.
+    - cron: "0 2 * * 1"
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # A weekly run must not cancel the CI already running for a push.
+  group: ci-${{ github.ref }}${{ github.event_name == 'schedule' && '-weekly' || '' }}
   cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  changes:
+    name: Changed paths
+    runs-on: ubuntu-latest
+    outputs:
+      docs: ${{ steps.filter.outputs.docs }}
+      features: ${{ steps.filter.outputs.features }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Classify changes
+        id: filter
+        run: |
+          set -euo pipefail
+          event="${{ github.event_name }}"
+          if [ "$event" = "schedule" ]; then
+            echo "docs=false" >> "$GITHUB_OUTPUT"
+            echo "features=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$event" = "workflow_dispatch" ]; then
+            echo "docs=true" >> "$GITHUB_OUTPUT"
+            echo "features=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$event" = "pull_request" ]; then
+            base="${{ github.event.pull_request.base.sha }}"
+          else
+            base="${{ github.event.before }}"
+          fi
+          if [ "$base" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            git fetch --no-tags --depth=1 origin "$base" || true
+          fi
+          if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "docs=true" >> "$GITHUB_OUTPUT"
+            echo "features=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files="$(git diff --name-only "$base" HEAD)"
+          printf '%s\n' "$files"
+          flag() {
+            if printf '%s\n' "$files" | grep -Eq "$1"; then
+              echo "true"
+            else
+              echo "false"
+            fi
+          }
+          echo "docs=$(flag '^(docs/|docs-zh/|site/|theme/|book\.toml|\.github/workflows/(ci|pages)\.yml)')" >> "$GITHUB_OUTPUT"
+          # Optional features live in these crates. Other commits skip the second compile.
+          echo "features=$(flag '^(Cargo\.(toml|lock)|crates/(neo-core|neo-osm|neo-scene|neo-render|neo-plugin|neo-api)/|apps/neo-cli/)')" >> "$GITHUB_OUTPUT"
+
   test:
     name: Build & test (Windows)
+    needs: changes
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -33,13 +90,38 @@ jobs:
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
 
+      # schema.neo and suggestions.neo are gitignored. Reuse the last generation
+      # unless the preset inputs changed or this runner has no copy yet.
+      - name: Cache generated presets
+        id: presets
+        uses: actions/cache@v4
+        with:
+          path: |
+            assets/presets/schema.neo
+            assets/presets/suggestions.neo
+          key: presets-${{ hashFiles('package.json', 'package-lock.json', 'scripts/build-presets.mjs') }}
+
+      - name: Preset files ready
+        id: preset-files
+        shell: pwsh
+        run: |
+          $schema = Test-Path -LiteralPath "assets\presets\schema.neo"
+          $suggestions = Test-Path -LiteralPath "assets\presets\suggestions.neo"
+          if ($schema -and $suggestions) {
+            Add-Content -Path $env:GITHUB_OUTPUT -Value "ready=true" -Encoding utf8NoBOM
+          } else {
+            Add-Content -Path $env:GITHUB_OUTPUT -Value "ready=false" -Encoding utf8NoBOM
+          }
+
       - name: Install Node.js
+        if: steps.preset-files.outputs.ready != 'true'
         uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
 
       - name: Install preset packages
+        if: steps.preset-files.outputs.ready != 'true'
         run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Format
@@ -48,13 +130,11 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
-      - name: Check
-        run: cargo check --workspace --locked
-
       - name: Test
         run: cargo test --workspace --locked
 
-      - name: Check all features (wasmtime requires Rust >= 1.97)
+      - name: Check all features
+        if: needs.changes.outputs.features == 'true'
         run: cargo check --workspace --all-features --locked
 
       - name: i18n / dependency / doc-link checks
@@ -66,6 +146,8 @@ jobs:
 
   docs:
     name: Docs (mdBook)
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

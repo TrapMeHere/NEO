@@ -36,7 +36,7 @@ cargo test -p neo-editor
 cargo test -p neo-geo picking
 ```
 
-CI on `master` runs format / clippy / check / test / `--all-features` check in order, then the i18n, dependency, documentation-link and write-API scripts; `.github/workflows/test.yml` is a legacy workflow for the retired `test` branch and does not run on `master`.
+CI on `master` runs format, clippy, and workspace tests, then the i18n, dependency, documentation-link and write-API scripts. `cargo check` is not repeated after clippy. `--all-features` runs only when a feature-bearing crate, `Cargo.toml`, or `Cargo.lock` changes, plus once a week. mdBook runs only when the docs change. `.github/workflows/test.yml` is a legacy workflow for the retired `test` branch and does not run on `master`.
 
 ## Documentation site
 

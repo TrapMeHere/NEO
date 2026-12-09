@@ -212,7 +212,7 @@ CI hardware constraints must be stated clearly: shared cloud runners **only run 
 
 PR gate total time budget ≤ 15 minutes: L1–L4 sharded in parallel (by crate), L5/L6 run sequentially on a single machine, `--full` comparison only at nightly.
 
-Current state: `.github/workflows/ci.yml` runs fmt / clippy / check / test / `--all-features` check plus the i18n, dependency, documentation-link and write-API scripts on Windows, and builds the mdBook in a separate job; the nightly/GPU/performance matrix above is the target. `.github/workflows/test.yml` is a legacy workflow that only triggers on the retired `test` branch and does not run on `master`.
+Current state: `.github/workflows/ci.yml` runs fmt / clippy / test plus the i18n, dependency, documentation-link and write-API scripts on Windows. `--all-features` runs when feature-bearing crates or the lockfile change, and once a week. mdBook builds only when the docs change. The nightly/GPU/performance matrix above is the target. `.github/workflows/test.yml` is a legacy workflow that only triggers on the retired `test` branch and does not run on `master`.
 
 ### 3.4 Failure diagnosability requirements
 

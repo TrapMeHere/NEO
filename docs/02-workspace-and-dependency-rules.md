@@ -276,8 +276,8 @@ Change Cargo.toml -> cargo build (crate boundary / type firewall fails immediate
    -> pre-commit: python scripts/check-deps.py (R1..R6)
          ├─ violation: print EDGE/CYCLE/DEPTH/FEATURE lines, exit 2
          └─ pass: exit 0
-   -> CI `test` job runs `scripts/check-deps.py` along with fmt/clippy/check/test: allowlist changes are only allowed in the same PR as docs/02 §2.2
-   -> CI `test` job also checks the default build and `--all-features` (wasmtime requires Rust >= 1.97); the `docs` job builds the mdBook
+   -> CI `test` job runs `scripts/check-deps.py` along with fmt/clippy/test: allowlist changes are only allowed in the same PR as docs/02 §2.2
+   -> `--all-features` (wasmtime requires Rust >= 1.97) runs when those crates or the lockfile change, and once a week; the `docs` job builds the mdBook only when the docs change
    -> merge: the table and the script allowlist must change in the same PR (§7)
 ```
 

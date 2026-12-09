@@ -272,7 +272,7 @@ wgpu      = "30.0"                 # egui-wgpu 0.36.2 要求 ^30
          ├─ 违规：打印 EDGE/CYCLE/DEPTH/FEATURE 行，exit 2
          └─ 通过：exit 0
    -> CI `deps` + `rules-selftest`：白名单只允许与 docs/02 §2.2 同 PR 修改后放行
-   -> CI `test` job：fmt / clippy / check / test / --all-features + 脚本检查；feature 组合可构建、MSRV 不漂移
+   -> CI `test` job：fmt / clippy / test + 脚本检查；`--all-features` 在 feature 相关文件变更时以及每周运行，MSRV 不漂移
    -> merge：表格与脚本白名单必须同一次 PR 变更（§7）
 ```
 

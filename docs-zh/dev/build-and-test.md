@@ -36,7 +36,7 @@ cargo test -p neo-editor
 cargo test -p neo-geo picking
 ```
 
-`master` 的 CI 依次执行 format / clippy / check / test / `--all-features` check，然后运行 i18n、依赖、文档链接与写 API 检查；`.github/workflows/test.yml` 是只触发已退役 `test` 分支的遗留 workflow，在 `master` 上不运行。
+`master` 的 CI 执行 format、clippy 和工作区测试，然后运行 i18n、依赖、文档链接与写 API 检查。clippy 之后不再重复 `cargo check`。`--all-features` 只在带 feature 的 crate、`Cargo.toml` 或 `Cargo.lock` 变更时运行，另外每周一次。mdBook 只在文档变更时构建。`.github/workflows/test.yml` 是只触发已退役 `test` 分支的遗留 workflow，在 `master` 上不运行。
 
 ## 文档站
 

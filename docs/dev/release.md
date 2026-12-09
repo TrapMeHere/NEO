@@ -19,7 +19,7 @@ Follow SemVer; for each release:
 
 | Workflow | Trigger | Contents |
 |---|---|---|
-| `.github/workflows/ci.yml` | push / PR | fmt, clippy, workspace tests, i18n, release build, mdBook build (English + Chinese) |
+| `.github/workflows/ci.yml` | push / PR; weekly `--all-features` | fmt, clippy, workspace tests, i18n. `--all-features` and mdBook run only when the related files change |
 | `.github/workflows/release.yml` | tag `v*` | verify tag = Cargo version → test → build Windows release → package zip + sha256 → GitHub Release |
 | `.github/workflows/pages.yml` | push to master (docs / docs-zh / site / theme / book.toml changes) / manual | build bilingual mdBook (`docs/` → `/en/`, `docs-zh/` → `/zh/`) → GitHub Pages |
 
