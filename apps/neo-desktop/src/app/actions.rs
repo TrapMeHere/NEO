@@ -43,7 +43,7 @@ impl NeoApp {
         self.bbox_drag = None;
     }
 
-    pub(super) fn apply_actions(&mut self, mut actions: UiActions) -> Result<()> {
+    pub(super) fn apply_actions(&mut self, mut actions: UiActions, frame: &eframe::Frame) -> Result<()> {
         if self.imagery.enabled {
             self.imagery_listed = true;
         }
@@ -368,40 +368,11 @@ impl NeoApp {
             self.imagery.cached = 0;
             self.imagery.status.clear();
         }
-        if actions.imagery_offset_load
-            && let Some(path) = rfd::FileDialog::new().add_filter("JSON", &["json"]).pick_file()
-        {
-            match neo_style::imagery::OffsetDb::load(&path) {
-                Ok((db, skipped)) => {
-                    self.imagery_offsets = db;
-                    self.imagery.status = tf(
-                        "imagery.offset_loaded",
-                        &[
-                            ("n", &self.imagery_offsets.entries.len().to_string()),
-                            ("skipped", &skipped.to_string()),
-                        ],
-                    );
-                }
-                Err(err) => {
-                    self.imagery.status = tf("imagery.error", &[("err", &err)]);
-                }
-            }
+        if actions.imagery_offset_load {
+            self.begin_file_job(frame, FileJob::ImageryOffsetLoad);
         }
-        if actions.imagery_offset_save
-            && let Some(path) = rfd::FileDialog::new()
-                .set_file_name("imagery-offsets.json")
-                .add_filter("JSON", &["json"])
-                .save_file()
-        {
-            match self.imagery_offsets.save(&path) {
-                Ok(()) => {
-                    self.imagery.status =
-                        tf("imagery.offset_saved", &[("path", &path.display().to_string())]);
-                }
-                Err(err) => {
-                    self.imagery.status = tf("imagery.error", &[("err", &err)]);
-                }
-            }
+        if actions.imagery_offset_save {
+            self.begin_file_job(frame, FileJob::ImageryOffsetSave);
         }
         if actions.imagery_apply_offset {
             let center = self.camera.center.to_latlon();
@@ -419,12 +390,8 @@ impl NeoApp {
         if actions.plugin_refresh {
             self.refresh_plugins();
         }
-        if actions.plugin_install
-            && let Some(path) = rfd::FileDialog::new()
-                .add_filter("NEO plugin", &["neopkg"])
-                .pick_file()
-        {
-            self.install_plugin(&path);
+        if actions.plugin_install {
+            self.begin_file_job(frame, FileJob::PluginInstall);
         }
         if let Some(id) = actions.plugin_remove {
             self.remove_plugin(&id);
@@ -606,208 +573,29 @@ impl NeoApp {
             neo_i18n::set_language(lang);
             self.persist_state();
         }
-        if (actions.open_file || actions.open_pbf || actions.open_xml)
-            && let Some(path) = rfd::FileDialog::new()
-                .add_filter("OSM data", &["osm", "xml", "pbf"])
-                .pick_file()
-        {
-            let pbf = path
-                .extension()
-                .and_then(|ext| ext.to_str())
-                .is_some_and(|ext| ext.eq_ignore_ascii_case("pbf"));
-            self.start_open_dataset(path, pbf);
+        if actions.open_file || actions.open_pbf || actions.open_xml {
+            self.begin_file_job(frame, FileJob::OpenOsm);
         }
-        if actions.open_gpx
-            && let Some(path) = rfd::FileDialog::new().add_filter("GPX", &["gpx"]).pick_file()
-        {
-            self.import_gpx(&path);
+        if actions.open_gpx {
+            self.begin_file_job(frame, FileJob::OpenGpx);
         }
-        if actions.save_gpx
-            && let Some(path) = rfd::FileDialog::new()
-                .set_file_name("neo-track.gpx")
-                .add_filter("GPX", &["gpx"])
-                .save_file()
-        {
-            let text = write_gpx(self.editor.data());
-            match std::fs::write(&path, text) {
-                Ok(()) => {
-                    self.status = tf("app.status.gpx_saved", &[("path", &path.display().to_string())]);
-                }
-                Err(err) => {
-                    self.status = tf("app.error.gpx", &[("err", &err.to_string())]);
-                }
-            }
+        if actions.save_gpx {
+            self.begin_file_job(frame, FileJob::SaveGpx);
         }
-        if actions.save_xml
-            && let Some(path) = rfd::FileDialog::new()
-                .set_file_name("neo-export.osm")
-                .add_filter("OSM XML", &["osm"])
-                .save_file()
-        {
-            write_osm_xml_file(self.editor.data(), &path, XmlWriteMode::Josm)
-                .with_context(|| tf("app.error.save", &[("path", &path.display().to_string())]))?;
-            self.editor.history_mut().clear_dirty();
-            // The saved file becomes the new recovery baseline, and the journal starts from zero
-            self.data_path = Some(path.clone());
-            self.editor.reset_journal();
-            self.persist_state();
-            self.status = tf("app.status.saved_xml", &[("path", &path.display().to_string())]);
+        if actions.save_xml {
+            self.begin_file_job(frame, FileJob::SaveXml);
         }
-        if actions.save_osc
-            && let Some(path) = rfd::FileDialog::new()
-                .set_file_name("neo-changes.osc")
-                .add_filter("osmChange", &["osc"])
-                .save_file()
-        {
-            let set = collect_changeset(self.editor.data())?;
-            let mut buffer = Vec::new();
-            write_changeset(&set, self.editor.data(), &mut buffer)?;
-            std::fs::write(&path, buffer)?;
-            self.status = tf(
-                "app.status.exported_osc",
-                &[
-                    ("n", &set.len().to_string()),
-                    ("path", &path.display().to_string()),
-                ],
-            );
+        if actions.save_osc {
+            self.begin_file_job(frame, FileJob::SaveOsc);
         }
-        if actions.save_pbf
-            && let Some(path) = rfd::FileDialog::new()
-                .set_file_name("neo-export.pbf")
-                .add_filter("OSM PBF", &["pbf"])
-                .save_file()
-        {
-            let report = write_pbf_file(self.editor.data(), &path, PbfWriteOptions::default())
-                .with_context(|| tf("app.error.export_pbf", &[("path", &path.display().to_string())]))?;
-            self.editor.history_mut().clear_dirty();
-            self.data_path = Some(path.clone());
-            self.editor.reset_journal();
-            self.persist_state();
-            self.status = format!("{report} -> {}", path.display());
+        if actions.save_pbf {
+            self.begin_file_job(frame, FileJob::SavePbf);
         }
         if actions.save_session {
-            let default_name = if self.data_path.is_some() {
-                "neo-session.joz"
-            } else {
-                "neo-session.jos"
-            };
-            if let Some(path) = rfd::FileDialog::new()
-                .set_file_name(default_name)
-                .add_filter("JOSM session", &["jos", "joz"])
-                .save_file()
-            {
-                // The session must include the edits currently in memory (not just an old file on disk)
-                let data_file = path.with_file_name(format!(
-                    "{}.data.osm",
-                    path.file_stem()
-                        .map(|s| s.to_string_lossy().into_owned())
-                        .unwrap_or_else(|| "neo-session".into())
-                ));
-                let layer_file = match write_osm_xml_file(self.editor.data(), &data_file, XmlWriteMode::Josm)
-                {
-                    Ok(()) => Some(data_file),
-                    Err(err) => {
-                        self.status = tf("app.error.session_save", &[("err", &err.to_string())]);
-                        return Ok(());
-                    }
-                };
-                let center = self.camera.center.to_latlon();
-                let session = Session {
-                    layers: vec![SessionLayer {
-                        name: "data".into(),
-                        layer_type: "osm-data".into(),
-                        file: layer_file,
-                    }],
-                    viewport: Some(SessionViewport {
-                        center_lat: center.lat.to_degrees(),
-                        center_lon: center.lon.to_degrees(),
-                        zoom: self.camera.zoom,
-                    }),
-                    active_layer: Some(0),
-                    selection: self.selection_items(),
-                };
-                let is_joz = path
-                    .extension()
-                    .and_then(|e| e.to_str())
-                    .map(|e| e.eq_ignore_ascii_case("joz"))
-                    .unwrap_or(false);
-                let result = if is_joz {
-                    write_joz(&session, &path)
-                } else {
-                    write_jos_file(&session, &path)
-                };
-                self.status = match result {
-                    Ok(()) => tf(
-                        "app.status.session_saved",
-                        &[("path", &path.display().to_string())],
-                    ),
-                    Err(err) => tf("app.error.session_save", &[("err", &err.to_string())]),
-                };
-            }
+            self.begin_file_job(frame, FileJob::SaveSession);
         }
-        if actions.open_session
-            && let Some(path) = rfd::FileDialog::new()
-                .add_filter("JOSM session", &["jos", "joz"])
-                .pick_file()
-        {
-            let is_joz = path
-                .extension()
-                .and_then(|e| e.to_str())
-                .map(|e| e.eq_ignore_ascii_case("joz"))
-                .unwrap_or(false);
-            let session = if is_joz {
-                let name = path
-                    .file_stem()
-                    .map(|s| s.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| "session".into());
-                match read_joz(&path, PathBuf::from("out/session-extract").join(name)) {
-                    Ok(session) => session,
-                    Err(err) => {
-                        self.status = tf("app.error.read_joz", &[("err", &err.to_string())]);
-                        return Ok(());
-                    }
-                }
-            } else {
-                match read_jos_file(&path) {
-                    Ok(session) => session,
-                    Err(err) => {
-                        self.status = tf("app.error.read_jos", &[("err", &err.to_string())]);
-                        return Ok(());
-                    }
-                }
-            };
-            let Some(layer) = session.first_data_layer().cloned() else {
-                self.status = t("app.error.session_no_layer").into();
-                return Ok(());
-            };
-            let Some(file) = layer.file else {
-                self.status = t("app.error.session_no_file").into();
-                return Ok(());
-            };
-            match load_dataset_file(&file) {
-                Ok((data, label)) => {
-                    self.data_path = Some(file.clone());
-                    self.set_editor(Editor::new(data), label);
-                    self.reopen_journal();
-                    if let Some(viewport) = session.viewport {
-                        self.camera = Camera::new(
-                            WorldPoint::from_latlon(LatLon::from_degrees(
-                                viewport.center_lat,
-                                viewport.center_lon,
-                            )),
-                            viewport.zoom,
-                            self.camera.viewport,
-                        );
-                        self.scene = None;
-                    }
-                    self.restore_selection(&session.selection);
-                    self.status = tf(
-                        "app.status.session_opened",
-                        &[("path", &path.display().to_string())],
-                    );
-                }
-                Err(err) => self.status = tf("app.error.session_load", &[("err", &err.to_string())]),
-            }
+        if actions.open_session {
+            self.begin_file_job(frame, FileJob::OpenSession);
         }
         if actions.reset_view {
             self.reset_view();
@@ -1224,5 +1012,314 @@ impl NeoApp {
             self.recover_from_journal()?;
         }
         Ok(())
+    }
+
+    /// Open the system file dialog and run `job` on the chosen path.
+    pub(super) fn begin_file_job(&mut self, frame: &eframe::Frame, job: FileJob) {
+        let mut dialog = rfd::FileDialog::new().set_parent(frame);
+        if let Some(dir) = &self.file_dir {
+            dialog = dialog.set_directory(dir);
+        }
+        dialog = configure_file_dialog(self, dialog, job);
+        let picked = if job.is_save() {
+            dialog.save_file()
+        } else {
+            dialog.pick_file()
+        };
+        let Some(path) = picked else {
+            return;
+        };
+        if let Some(parent) = path.parent().filter(|parent| !parent.as_os_str().is_empty()) {
+            self.file_dir = Some(parent.to_path_buf());
+        }
+        if let Err(err) = self.finish_file_job(job, path) {
+            self.status = tf("app.error.generic", &[("err", &err.to_string())]);
+        }
+    }
+
+    pub(super) fn finish_file_job(&mut self, job: FileJob, path: PathBuf) -> Result<()> {
+        match job {
+            FileJob::OpenOsm => {
+                let pbf = path
+                    .extension()
+                    .and_then(|ext| ext.to_str())
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("pbf"));
+                self.start_open_dataset(path, pbf);
+            }
+            FileJob::OpenGpx => self.import_gpx(&path),
+            FileJob::SaveGpx => {
+                let text = write_gpx(self.editor.data());
+                match std::fs::write(&path, text) {
+                    Ok(()) => {
+                        self.status = tf("app.status.gpx_saved", &[("path", &path.display().to_string())]);
+                    }
+                    Err(err) => {
+                        self.status = tf("app.error.gpx", &[("err", &err.to_string())]);
+                    }
+                }
+            }
+            FileJob::SaveXml => {
+                write_osm_xml_file(self.editor.data(), &path, XmlWriteMode::Josm)
+                    .with_context(|| tf("app.error.save", &[("path", &path.display().to_string())]))?;
+                self.editor.history_mut().clear_dirty();
+                self.data_path = Some(path.clone());
+                self.editor.reset_journal();
+                self.persist_state();
+                self.status = tf("app.status.saved_xml", &[("path", &path.display().to_string())]);
+            }
+            FileJob::SaveOsc => {
+                let set = collect_changeset(self.editor.data())?;
+                let mut buffer = Vec::new();
+                write_changeset(&set, self.editor.data(), &mut buffer)?;
+                std::fs::write(&path, buffer)?;
+                self.status = tf(
+                    "app.status.exported_osc",
+                    &[
+                        ("n", &set.len().to_string()),
+                        ("path", &path.display().to_string()),
+                    ],
+                );
+            }
+            FileJob::SavePbf => {
+                let report = write_pbf_file(self.editor.data(), &path, PbfWriteOptions::default())
+                    .with_context(|| tf("app.error.export_pbf", &[("path", &path.display().to_string())]))?;
+                self.editor.history_mut().clear_dirty();
+                self.data_path = Some(path.clone());
+                self.editor.reset_journal();
+                self.persist_state();
+                self.status = format!("{report} -> {}", path.display());
+            }
+            FileJob::SaveSession => self.save_session_file(&path)?,
+            FileJob::OpenSession => self.open_session_file(&path)?,
+            FileJob::ImageryOffsetLoad => match neo_style::imagery::OffsetDb::load(&path) {
+                Ok((db, skipped)) => {
+                    self.imagery_offsets = db;
+                    self.imagery.status = tf(
+                        "imagery.offset_loaded",
+                        &[
+                            ("n", &self.imagery_offsets.entries.len().to_string()),
+                            ("skipped", &skipped.to_string()),
+                        ],
+                    );
+                }
+                Err(err) => {
+                    self.imagery.status = tf("imagery.error", &[("err", &err)]);
+                }
+            },
+            FileJob::ImageryOffsetSave => match self.imagery_offsets.save(&path) {
+                Ok(()) => {
+                    self.imagery.status =
+                        tf("imagery.offset_saved", &[("path", &path.display().to_string())]);
+                }
+                Err(err) => {
+                    self.imagery.status = tf("imagery.error", &[("err", &err)]);
+                }
+            },
+            FileJob::PluginInstall => self.install_plugin(&path),
+        }
+        Ok(())
+    }
+
+    fn save_session_file(&mut self, path: &std::path::Path) -> Result<()> {
+        let data_file = path.with_file_name(format!(
+            "{}.data.osm",
+            path.file_stem()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "neo-session".into())
+        ));
+        let layer_file = match write_osm_xml_file(self.editor.data(), &data_file, XmlWriteMode::Josm) {
+            Ok(()) => Some(data_file),
+            Err(err) => {
+                self.status = tf("app.error.session_save", &[("err", &err.to_string())]);
+                return Ok(());
+            }
+        };
+        let center = self.camera.center.to_latlon();
+        let session = Session {
+            layers: vec![SessionLayer {
+                name: "data".into(),
+                layer_type: "osm-data".into(),
+                file: layer_file,
+            }],
+            viewport: Some(SessionViewport {
+                center_lat: center.lat.to_degrees(),
+                center_lon: center.lon.to_degrees(),
+                zoom: self.camera.zoom,
+            }),
+            active_layer: Some(0),
+            selection: self.selection_items(),
+        };
+        let is_joz = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.eq_ignore_ascii_case("joz"))
+            .unwrap_or(false);
+        let result = if is_joz {
+            write_joz(&session, path)
+        } else {
+            write_jos_file(&session, path)
+        };
+        self.status = match result {
+            Ok(()) => tf(
+                "app.status.session_saved",
+                &[("path", &path.display().to_string())],
+            ),
+            Err(err) => tf("app.error.session_save", &[("err", &err.to_string())]),
+        };
+        Ok(())
+    }
+
+    fn open_session_file(&mut self, path: &std::path::Path) -> Result<()> {
+        let is_joz = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.eq_ignore_ascii_case("joz"))
+            .unwrap_or(false);
+        let session = if is_joz {
+            let name = path
+                .file_stem()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "session".into());
+            match read_joz(path, PathBuf::from("out/session-extract").join(name)) {
+                Ok(session) => session,
+                Err(err) => {
+                    self.status = tf("app.error.read_joz", &[("err", &err.to_string())]);
+                    return Ok(());
+                }
+            }
+        } else {
+            match read_jos_file(path) {
+                Ok(session) => session,
+                Err(err) => {
+                    self.status = tf("app.error.read_jos", &[("err", &err.to_string())]);
+                    return Ok(());
+                }
+            }
+        };
+        let Some(layer) = session.first_data_layer().cloned() else {
+            self.status = t("app.error.session_no_layer").into();
+            return Ok(());
+        };
+        let Some(file) = layer.file else {
+            self.status = t("app.error.session_no_file").into();
+            return Ok(());
+        };
+        match load_dataset_file(&file) {
+            Ok((data, label)) => {
+                self.data_path = Some(file.clone());
+                self.set_editor(Editor::new(data), label);
+                self.reopen_journal();
+                if let Some(viewport) = session.viewport {
+                    self.camera = Camera::new(
+                        WorldPoint::from_latlon(LatLon::from_degrees(
+                            viewport.center_lat,
+                            viewport.center_lon,
+                        )),
+                        viewport.zoom,
+                        self.camera.viewport,
+                    );
+                    self.scene = None;
+                }
+                self.restore_selection(&session.selection);
+                self.status = tf(
+                    "app.status.session_opened",
+                    &[("path", &path.display().to_string())],
+                );
+            }
+            Err(err) => self.status = tf("app.error.session_load", &[("err", &err.to_string())]),
+        }
+        Ok(())
+    }
+}
+
+/// Which file the system dialog should open or save.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum FileJob {
+    /// OSM XML or PBF.
+    OpenOsm,
+    /// GPX track.
+    OpenGpx,
+    /// Write the current tracks as GPX.
+    SaveGpx,
+    /// Write the dataset as JOSM OSM XML.
+    SaveXml,
+    /// Write the pending edits as osmChange.
+    SaveOsc,
+    /// Write the dataset as PBF.
+    SavePbf,
+    /// Write a JOSM session.
+    SaveSession,
+    /// Open a JOSM session.
+    OpenSession,
+    /// Load imagery offset JSON.
+    ImageryOffsetLoad,
+    /// Save imagery offset JSON.
+    ImageryOffsetSave,
+    /// Install a `.neopkg` plugin.
+    PluginInstall,
+}
+
+impl FileJob {
+    fn is_save(self) -> bool {
+        matches!(
+            self,
+            Self::SaveGpx
+                | Self::SaveXml
+                | Self::SaveOsc
+                | Self::SavePbf
+                | Self::SaveSession
+                | Self::ImageryOffsetSave
+        )
+    }
+}
+
+fn configure_file_dialog(app: &NeoApp, dialog: rfd::FileDialog, job: FileJob) -> rfd::FileDialog {
+    let open = t("file.select_file");
+    let save = t("file.save_file");
+    match job {
+        FileJob::OpenOsm => dialog
+            .set_title(open)
+            .add_filter(t("file.filter.osm"), &["osm", "xml", "pbf"]),
+        FileJob::OpenGpx => dialog.set_title(open).add_filter(t("file.filter.gpx"), &["gpx"]),
+        FileJob::SaveGpx => dialog
+            .set_title(save)
+            .set_file_name("neo-track.gpx")
+            .add_filter(t("file.filter.gpx"), &["gpx"]),
+        FileJob::SaveXml => dialog
+            .set_title(save)
+            .set_file_name("neo-export.osm")
+            .add_filter(t("file.filter.osm_xml"), &["osm"]),
+        FileJob::SaveOsc => dialog
+            .set_title(save)
+            .set_file_name("neo-changes.osc")
+            .add_filter(t("file.filter.osc"), &["osc"]),
+        FileJob::SavePbf => dialog
+            .set_title(save)
+            .set_file_name("neo-export.pbf")
+            .add_filter(t("file.filter.pbf"), &["pbf"]),
+        FileJob::SaveSession => {
+            let name = if app.data_path.is_some() {
+                "neo-session.joz"
+            } else {
+                "neo-session.jos"
+            };
+            dialog
+                .set_title(save)
+                .set_file_name(name)
+                .add_filter(t("file.filter.session"), &["jos", "joz"])
+        }
+        FileJob::OpenSession => dialog
+            .set_title(open)
+            .add_filter(t("file.filter.session"), &["jos", "joz"]),
+        FileJob::ImageryOffsetLoad => dialog
+            .set_title(open)
+            .add_filter(t("file.filter.json"), &["json"]),
+        FileJob::ImageryOffsetSave => dialog
+            .set_title(save)
+            .set_file_name("imagery-offsets.json")
+            .add_filter(t("file.filter.json"), &["json"]),
+        FileJob::PluginInstall => dialog
+            .set_title(open)
+            .add_filter(t("file.filter.plugin"), &["neopkg"]),
     }
 }

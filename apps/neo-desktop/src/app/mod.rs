@@ -577,10 +577,12 @@ pub struct NeoApp {
     unsaved_prompt: Option<UnsavedPrompt>,
     /// Allow the viewport to close once the user has confirmed exit.
     allow_exit: bool,
+    /// Last directory chosen in the system file dialog.
+    file_dir: Option<PathBuf>,
 }
 
 impl eframe::App for NeoApp {
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let frame_started = Instant::now();
         let mut actions = UiActions::default();
         // Journal writes failed (disk
@@ -806,7 +808,7 @@ impl eframe::App for NeoApp {
         neo_ui::ecosystem_window(&ctx, &mut self.show_ecosystem);
 
         let had_actions = actions != UiActions::default();
-        if let Err(err) = self.apply_actions(actions) {
+        if let Err(err) = self.apply_actions(actions, frame) {
             self.status = tf("app.error.generic", &[("err", &err.to_string())]);
         }
         // Key point: actions run after panels are drawn, so the next frame must be requested; otherwise

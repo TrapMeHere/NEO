@@ -453,5 +453,15 @@
   "menu.language.ja": "日本語",
   "menu.language.ko": "한국어",
   "menu.language.ms": "Bahasa Melayu",
-  "search.results": "Results"
+  "search.results": "Results",
+  "file.select_file": "Open file",
+  "file.save_file": "Save file",
+  "file.filter.osm": "OSM data",
+  "file.filter.gpx": "GPX",
+  "file.filter.osm_xml": "OSM XML",
+  "file.filter.osc": "osmChange",
+  "file.filter.pbf": "OSM PBF",
+  "file.filter.session": "JOSM session",
+  "file.filter.json": "JSON",
+  "file.filter.plugin": "NEO plugin"
 }

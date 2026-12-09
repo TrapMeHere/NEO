@@ -162,6 +162,7 @@ impl NeoApp {
             skip_unsaved_confirm: false,
             unsaved_prompt: None,
             allow_exit: false,
+            file_dir: None,
         };
         if std::env::var("NEO_SETTINGS_TAB").as_deref() == Ok("account") {
             app.settings.tab = neo_ui::SettingsTab::Account;
