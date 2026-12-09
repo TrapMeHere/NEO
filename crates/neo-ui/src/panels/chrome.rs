@@ -27,6 +27,8 @@ pub fn apply_modern_style(ctx: &egui::Context) {
     ctx.set_theme(egui::Theme::Dark);
     // egui 0.38 paints orange "Unaligned" labels on every non-pixel-aligned
     // rect in debug builds. That overlay is for egui authors, not the editor.
+    // `Style::debug` exists only with `debug_assertions`, so release builds skip this.
+    #[cfg(debug_assertions)]
     ctx.all_styles_mut(|style| style.debug.show_unaligned = false);
 }
 
