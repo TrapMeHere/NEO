@@ -24,7 +24,7 @@
 - Code repository: <https://github.com/TrapMeHere/NEO>
 - Issue tracker: <https://github.com/TrapMeHere/NEO/issues>
 - Releases: <https://github.com/TrapMeHere/NEO/releases>
-- Development progress: [`TODO.md`](https://github.com/TrapMeHere/NEO/blob/master/TODO.md) in the repository root
+- Development progress: [roadmap](dev/roadmap.md) and [changelog](../CHANGELOG.md)
 
 ## License
 

@@ -24,7 +24,7 @@
 - 代码仓库：<https://github.com/TrapMeHere/NEO>
 - 问题跟踪：<https://github.com/TrapMeHere/NEO/issues>
 - 版本发布：<https://github.com/TrapMeHere/NEO/releases>
-- 开发进度：仓库根目录 [`TODO.md`](https://github.com/TrapMeHere/NEO/blob/master/TODO.md)
+- 开发进度：[路线图](dev/roadmap.md) 与 [更新日志](../CHANGELOG.md)
 
 ## 许可
 

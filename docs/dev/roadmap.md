@@ -11,8 +11,7 @@
 | 5 | Full ecosystem: WASM plugins, GPX, imagery URLs, preset overrides, CLI, packaging scripts | ⚠️ G5 Conditional Go (see [gate-5](../prototypes/gate-5-ecosystem.md)) |
 | 6 | Extreme performance: streaming LOD, indirect draw, coordinate compression, parallel scene building | ⚠️ Not at RC (see [gate-6](../prototypes/gate-6-performance.md)) |
 
-For real-time progress and per-round changes see
-[TODO.md](https://github.com/TrapMeHere/NEO/blob/master/TODO.md) at the repository root.
+For per-round changes see [CHANGELOG.md](../../CHANGELOG.md).
 
 ## Phase 4 delivered (v0.1.0 baseline)
 

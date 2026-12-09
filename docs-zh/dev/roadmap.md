@@ -11,8 +11,7 @@
 | 5 | 完整生态：WASM 插件、GPX、影像 URL、预设覆盖、CLI、打包脚本 | ⚠️ G5 Conditional Go（见 [gate-5](../prototypes/gate-5-ecosystem.md)） |
 | 6 | 极限性能：流式 LOD、indirect draw、坐标压缩、并行场景构建 | ⚠️ 未达 RC（见 [gate-6](../prototypes/gate-6-performance.md)） |
 
-实时进度与逐轮变更见仓库根目录
-[TODO.md](https://github.com/TrapMeHere/NEO/blob/master/TODO.md)。
+逐轮变更见 [CHANGELOG.md](../../CHANGELOG.md)。
 
 ## 阶段 4 已交付（v0.1.0 基线）
 

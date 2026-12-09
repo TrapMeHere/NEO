@@ -13,7 +13,7 @@
 [Developer guide](docs/dev/architecture.md) ·
 [Releases](https://github.com/TrapMeHere/NEO/releases) ·
 [CHANGELOG](CHANGELOG.md) ·
-[TODO](TODO.md)
+[Roadmap](docs/dev/roadmap.md)
 
 </div>
 
@@ -41,7 +41,7 @@
 - **File formats**: read/write PBF / OSM XML / osmChange / GPX, JOSM sessions `.jos`/`.joz`
 
 > Status: **v0.1.0 in development**. Phases 2/3 are complete; code for phases 4–6 has landed but not all gates are green (plugin isolation passes; three-platform installers and the 10M/1h stability run have not been re-verified). See
-> [roadmap](docs/16-roadmap-and-risks.md) and [TODO](TODO.md).
+> [roadmap](docs/16-roadmap-and-risks.md) and [changelog](CHANGELOG.md).
 
 ## Download and installation
 
