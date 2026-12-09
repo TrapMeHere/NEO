@@ -2,7 +2,7 @@
 
 ## Version number
 
-Single source of truth for the version: the root `Cargo.toml`'s `[workspace.package] version` (currently `0.2.0`).
+Single source of truth for the version: the root `Cargo.toml`'s `[workspace.package] version` (currently `0.2.1`).
 Follow SemVer; for each release:
 
 1. Update the version in `Cargo.toml` (and the workspace package versions in `Cargo.lock`)

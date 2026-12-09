@@ -2,7 +2,7 @@
 
 ## 版本号
 
-版本唯一来源：根 `Cargo.toml` 的 `[workspace.package] version`（当前 `0.2.0`）。
+版本唯一来源：根 `Cargo.toml` 的 `[workspace.package] version`（当前 `0.2.1`）。
 遵循 SemVer；每次发布：
 
 1. 更新 `Cargo.toml` 的 version（以及 `Cargo.lock` 中 workspace 包版本）

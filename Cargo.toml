@@ -4,7 +4,7 @@ resolver = "3"
 members = ["crates/*", "apps/*"]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 # 1.97 is the minimum for wasmtime 50 (wasm-plugins feature); default builds still stay compatible with 1.95 syntax.
 rust-version = "1.97"

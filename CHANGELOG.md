@@ -11,6 +11,27 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - Three-platform installer cold start, 10M streaming scene re-test, 1-hour session memory curve
 - Ed25519 plugin signatures, real MapCSS text/icon drawing, embedded wasmtime in the desktop app
 
+## [0.2.1] - 2026-12-09
+
+### Added
+
+- General settings choose dark, light, or follow the system, and the choice is saved
+- Relation members can be reordered by dragging
+- Search results and upload conflicts are shown in tables
+
+### Changed
+
+- Desktop UI is on egui 0.38, with modern-egui colors and buttons
+- Open and save use the system file dialog, parented to the editor window, and remember the last directory
+- CI skips the extra workspace check. The all-features build and the documentation book run only when the related files change
+- The root progress ledger is retired; status lives in the roadmap and this changelog
+- Dependency bump: `windows-sys` 0.101, `webbrowser` 1.2.8
+
+### Fixed
+
+- On Windows, an AMD-only machine uses OpenGL so the driver does not spin a core while the map is idle, and a system CJK font skips the bundled font
+- DXGI adapter names decode without the Clippy `chunks_exact` warning
+
 ## [0.2.0] - 2026-12-02
 
 ### Added
@@ -129,7 +150,8 @@ First runnable Windows desktop version (phases 2/3 complete).
 - Dragging decoupled from selection to avoid per-frame rebuilds.
 - Startup no longer opens a console window (release GUI subsystem).
 
-[Unreleased]: https://github.com/TrapMeHere/NEO/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/TrapMeHere/NEO/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/TrapMeHere/NEO/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/TrapMeHere/NEO/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/TrapMeHere/NEO/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/TrapMeHere/NEO/releases/tag/v0.1.0
