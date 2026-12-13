@@ -83,7 +83,7 @@ jobs:
 
       # Matches the channel in rust-toolchain.toml; @master now requires an explicit toolchain
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@1.100.0
+        uses: dtolnay/rust-toolchain@1.120.0
         with:
           components: rustfmt, clippy
 
@@ -94,7 +94,7 @@ jobs:
       # unless the preset inputs changed or this runner has no copy yet.
       - name: Cache generated presets
         id: presets
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             assets/presets/schema.neo
@@ -115,7 +115,7 @@ jobs:
 
       - name: Install Node.js
         if: steps.preset-files.outputs.ready != 'true'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
