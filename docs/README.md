@@ -68,5 +68,5 @@
 
 ## License
 
-Documentation is under **CC-BY-SA-4.0**; code is under **Apache-2.0 OR MIT**. See the root
+Documentation is under **CC-BY-SA-4.0**; code is under **MITNC-1.0**. See the root
 [LICENSE](../LICENSE) and [NOTICE](../NOTICE) for details.

@@ -5,7 +5,7 @@
 [![CI](https://github.com/TrapMeHere/NEO/actions/workflows/ci.yml/badge.svg)](https://github.com/TrapMeHere/NEO/actions/workflows/ci.yml)
 [![Release](https://github.com/TrapMeHere/NEO/actions/workflows/release.yml/badge.svg)](https://github.com/TrapMeHere/NEO/releases)
 [![Docs](https://github.com/TrapMeHere/NEO/actions/workflows/pages.yml/badge.svg)](https://trapmehere.github.io/NEO/)
-[![License](https://img.shields.io/badge/license-Apache--2.0%20OR%20MIT-blue.svg)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 [![MSRV](https://img.shields.io/badge/MSRV-1.97-orange.svg)](Cargo.toml)
 
 [Docs site](https://trapmehere.github.io/NEO/) ·
@@ -144,7 +144,7 @@ Issues and PRs are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) and t
 
 ## License
 
-- Code: **Apache-2.0 OR MIT** (see [LICENSE](LICENSE), [LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE))
+- Code: **MITNC-1.0** (see [LICENSE](LICENSE); SPDX: `LicenseRef-MITNC-1.0`)
 - Documentation: **CC-BY-SA-4.0**
 - Third-party fonts/icons and OSM data attribution: see [NOTICE](NOTICE) and [assets/fonts/NOTICE.md](assets/fonts/NOTICE.md)
 - OSM data © OpenStreetMap contributors, ODbL 1.0

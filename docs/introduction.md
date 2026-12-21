@@ -28,5 +28,5 @@
 
 ## License
 
-Code is dual-licensed under **Apache-2.0 OR MIT**; documentation is under **CC-BY-SA-4.0**;
+Code is licensed under **MITNC-1.0**; documentation is under **CC-BY-SA-4.0**;
 see [NOTICE](https://github.com/TrapMeHere/NEO/blob/master/NOTICE) for the licenses of fonts/icons and OSM data.

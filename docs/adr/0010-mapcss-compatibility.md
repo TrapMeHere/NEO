@@ -49,7 +49,7 @@ Another hard constraint is licensing: these assets are GPL-2.0+ (some wiki mirro
 
 - Official styles, presets, and validator rules **load without modification**, with the lowest migration cost, and the community ecosystem remains usable.
 - The same AST serves both the rendering and validation consumers (the early-planned filter has been removed), so semantic drift cannot occur.
-- Licensing isolation is clear: code (MIT/Apache dual license pending) and assets (GPL/CC-BY-SA) are physically separated, independently replaceable, and hot-reloadable.
+- Licensing isolation is clear: code (MITNC-1.0) and assets (GPL/CC-BY-SA) are physically separated, independently replaceable, and hot-reloadable.
 
 **Negative / costs**
 

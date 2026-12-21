@@ -27,7 +27,7 @@ Follow SemVer; for each release:
 
 - `neo-desktop-vX.Y.Z-windows-x86_64.zip`
   - `neo-desktop.exe` (GUI subsystem, no console)
-  - `README.md`, `LICENSE`, `LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE`, `CHANGELOG.md`
+  - `README.md`, `LICENSE`, `NOTICE`, `CHANGELOG.md`
 - `neo-desktop-vX.Y.Z-windows-x86_64.zip.sha256`
 
 Release Notes are generated automatically by GitHub (`generate_release_notes: true`), and the body explains how to verify the checksum.
@@ -90,7 +90,7 @@ $tag = "v0.1.0"
 $stage = "out/package-$tag"
 New-Item -ItemType Directory -Force $stage | Out-Null
 Copy-Item out/cargo/release/neo-desktop.exe $stage
-Copy-Item README.md,LICENSE,LICENSE-MIT,LICENSE-APACHE,NOTICE,CHANGELOG.md $stage
+Copy-Item README.md,LICENSE,NOTICE,CHANGELOG.md $stage
 Compress-Archive "$stage/*" "neo-desktop-$tag-windows-x86_64.zip"
 Get-FileHash "neo-desktop-$tag-windows-x86_64.zip" -Algorithm SHA256 > "neo-desktop-$tag-windows-x86_64.zip.sha256"
 ```

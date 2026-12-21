@@ -84,7 +84,7 @@ jobs:
           New-Item -ItemType Directory -Force $stage | Out-Null
           Copy-Item out\cargo\release\neo-desktop.exe $stage
           Copy-Item out\cargo\release\neo-cli.exe $stage
-          foreach ($f in @("README.md","LICENSE","LICENSE-MIT","LICENSE-APACHE","NOTICE","CHANGELOG.md")) {
+          foreach ($f in @("README.md","LICENSE","NOTICE","CHANGELOG.md")) {
             Copy-Item $f $stage
           }
           $assets = Join-Path $stage "assets"

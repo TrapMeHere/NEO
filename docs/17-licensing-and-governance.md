@@ -1,6 +1,6 @@
 # 17 · Licensing and governance (Licensing & Governance)
 
-**Abstract**: NEO's licensing decision is not a `LICENSE` file but **a combination of three things**: code licensing (which determines the plugin ecosystem and enterprise adoption), asset licensing (which determines whether we can legally obtain "user muscle memory" such as presets/styles/validator rules), and clean-room discipline (which determines whether we actually own the code we write). Conclusion: code uses the **`Apache-2.0 OR MIT` dual license**, assets use a **runtime-separate asset directory + per-file license + NOTICE** (re-obtained through the JOSM wiki's CC-BY-SA/LGPL route, not copied from the GPL repository), contributors use the **DCO** rather than a CLA, and governance transitions from BDFL to a maintainer committee with an RFC process. **This document is not legal advice**: all clause-level conclusions must be reviewed by a practicing lawyer before they can serve as a basis for release. JOSM-side licensing facts are in [`.research/josm-inventory.md`](../.research/josm-inventory.md) §1.2–1.3, and the parity goal is in [13](./13-josm-parity.md).
+**Abstract**: NEO's licensing decision is not a `LICENSE` file but **a combination of three things**: code licensing (which determines the plugin ecosystem and enterprise adoption), asset licensing (which determines whether we can legally obtain "user muscle memory" such as presets/styles/validator rules), and clean-room discipline (which determines whether we actually own the code we write). Conclusion: code uses **`MITNC-1.0` (`LicenseRef-MITNC-1.0`)**, assets use a **runtime-separate asset directory + per-file license + NOTICE** (re-obtained through the JOSM wiki's CC-BY-SA/LGPL route, not copied from the GPL repository), contributors use the **DCO** rather than a CLA, and governance transitions from BDFL to a maintainer committee with an RFC process. **This document is not legal advice**: all clause-level conclusions must be reviewed by a practicing lawyer before they can serve as a basis for release. JOSM-side licensing facts are in [`.research/josm-inventory.md`](../.research/josm-inventory.md) §1.2–1.3, and the parity goal is in [13](./13-josm-parity.md).
 
 ## 1 Goals and scope
 
@@ -32,11 +32,13 @@ Scored 1–5 (5 is best), weighted sum (max 75). The basis for each score is wri
 | Future relicensing flexibility (2) | 5 (can unilaterally change to GPL-3.0) | 4 | 3 | 1 |
 | **Weighted total** | **72** | 65 | 53 | 35 |
 
-**Conclusion: code = `Apache-2.0 OR MIT`.** Three reasons:
+**Original matrix conclusion: code = `Apache-2.0 OR MIT`.** Three reasons then recorded:
 
 1. **It makes "asset isolation" an executable engineering constraint rather than a legal prayer.** Because NEO itself cannot absorb GPL assets, any shortcut such as "just copy the JOSM file to save effort" is immediately infeasible legally — which is itself discipline. The cost is that we must govern assets as independent assets (§2.3), which is something we **should have done anyway**.
 2. **The plugin ecosystem needs the host license to be non-contagious.** If the WASM plugin host itself were GPL, almost all commercial plugin authors would leave; an MIT/Apache host imposes zero constraints on plugin authors (plugins can be GPL or closed-source).
 3. **Patent clause.** The Apache-2.0 part provides a contributor patent grant and termination clauses; pure MIT has no such protection. Dual licensing lets users choose, and `Apache-2.0 OR MIT` is the de facto consistent choice in the Rust ecosystem.
+
+**Current code license: `MITNC-1.0` (`LicenseRef-MITNC-1.0`).** The project relicensed from the dual MIT/Apache grant to MITNC-1.0. MITNC-1.0 keeps MIT-style permissions for everyone except the Excluded Party defined in `LICENSE`, and it is source-available rather than OSI Open Source. Asset isolation, the non-contagious plugin host, and documentation under `CC-BY-SA-4.0` remain.
 
 The only real advantage of the rejected `GPL-3.0-or-later` is that it **can legally inline JOSM assets and use JOSM's rule files as test corpora**, saving a lot of asset-governance work; but it also kills the plugin ecosystem and enterprise adoption, and it does not let us copy JOSM **code** (the license allows it, but the whole point of clean-room is to get an implementation that can evolve independently).
 
@@ -99,7 +101,7 @@ Hard rules:
 
 ### 2.4 Plugin license model
 
-WASM plugins and the host are **independent programs with clear boundaries** (no linking, no shared address space, only interaction through a documented ABI), so the host license (MIT/Apache) imposes no constraints on plugins; conversely, after a GPL plugin is **ported** to WASM it is still GPL, and one must not copy NEO's MIT code into it and then claim it is closed-source (MIT allows that, but the ported work as a whole is still GPL).
+WASM plugins and the host are **independent programs with clear boundaries** (no linking, no shared address space, only interaction through a documented ABI), so the host license (MITNC-1.0) imposes no constraints on plugins; conversely, after a GPL plugin is **ported** to WASM it is still GPL, and one must not copy NEO's MITNC-1.0 code into it and then claim it is closed-source (the host license allows copying, but the ported work as a whole is still GPL).
 
 Plugin manifests must include the license and permissions:
 
@@ -160,7 +162,7 @@ Process elements:
 
 | Artifact | SPDX | Location | Distribution | Notes |
 |---|---|---|---|---|
-| `crates/*`, `apps/*` | `Apache-2.0 OR MIT` | workspace | binary + source | Patent grant comes from the Apache branch |
+| `crates/*`, `apps/*` | `LicenseRef-MITNC-1.0` | workspace | binary + source | Custom SPDX; Cargo uses `license-file = "LICENSE"` |
 | `docs/` | `CC-BY-SA-4.0` | repository | with repo | Facilitates two-way movement with the wiki |
 | presets / styles / validator rules | `LGPL-2.1-or-later` (from the wiki, additionally CC-BY-SA-4.0) | `assets/` | separate asset directory | Loaded at runtime, not compiled |
 | Territory boundaries `boundaries.osm` | `ODbL-1.0` | `assets/` | separate asset | Needs OSM attribution |
@@ -214,8 +216,8 @@ PR submit (with Signed-off-by)
 
 | Decision | Choice | Rejected | Rationale / cost |
 |---|---|---|---|
-| Code license | `Apache-2.0 OR MIT` | GPL-3.0 (can inline JOSM assets, saving all asset governance) | Saved effort < lost plugin ecosystem and enterprise adoption; cost is that asset governance becomes a long-term cost |
-| Asset source | wiki re-acquisition + runtime directory | copy from the GPL repository | The latter makes NEO a GPL derivative and directly kills the dual-license option |
+| Code license | `MITNC-1.0` | GPL-3.0 (can inline JOSM assets, saving all asset governance) | Saved effort < lost plugin ecosystem and enterprise adoption; cost is that asset governance becomes a long-term cost. The earlier dual `Apache-2.0 OR MIT` grant was later replaced by MITNC-1.0 |
+| Asset source | wiki re-acquisition + runtime directory | copy from the GPL repository | The latter makes NEO a GPL derivative and would conflict with the chosen code license |
 | Contributor agreement | DCO | CLA | DCO is zero-friction and easily accepted by individual contributors; cost is that **the license cannot be changed unilaterally**, so a future GPL dual-track would require re-authorization from everyone |
 | Icons | self-drawn/compatible set + name mapping | reuse JOSM icons | Reuse requires GPL; cost is the redraw effort for the first 200 icons and visual differences |
 | AI policy | allow boilerplate and test scaffolding, forbid core algorithms | fully allow / fully forbid | Fully allowing has licensing and copyrightability risks; fully forbidding is unrealistic. Cost is needing human judgment on boundaries and trailer records |

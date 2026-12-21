@@ -203,11 +203,7 @@ fn deleting_way_removes_exclusive_untagged_nodes_but_keeps_shared_tagged_or_rela
         )))
         .unwrap();
     // Node 1 is also a relation member → keep.
-    add_relation(
-        &mut editor,
-        20,
-        vec![member(ObjectKind::Node, 1, "label")],
-    );
+    add_relation(&mut editor, 20, vec![member(ObjectKind::Node, 1, "label")]);
 
     let plan = plan_delete(&mut editor, &[(ObjectKind::Way, ObjectId(10))]).unwrap();
     editor.execute_batch(plan.commands).unwrap();

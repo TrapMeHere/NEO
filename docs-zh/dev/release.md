@@ -27,7 +27,7 @@
 
 - `neo-desktop-vX.Y.Z-windows-x86_64.zip`
   - `neo-desktop.exe`（GUI 子系统，无控制台）
-  - `README.md`、`LICENSE`、`LICENSE-MIT`、`LICENSE-APACHE`、`NOTICE`、`CHANGELOG.md`
+  - `README.md`、`LICENSE`、`NOTICE`、`CHANGELOG.md`
 - `neo-desktop-vX.Y.Z-windows-x86_64.zip.sha256`
 
 Release Notes 由 GitHub 自动生成（`generate_release_notes: true`），并在正文中说明校验方法。
@@ -85,7 +85,7 @@ $tag = "v0.1.0"
 $stage = "out/package-$tag"
 New-Item -ItemType Directory -Force $stage | Out-Null
 Copy-Item out/cargo/release/neo-desktop.exe $stage
-Copy-Item README.md,LICENSE,LICENSE-MIT,LICENSE-APACHE,NOTICE,CHANGELOG.md $stage
+Copy-Item README.md,LICENSE,NOTICE,CHANGELOG.md $stage
 Compress-Archive "$stage/*" "neo-desktop-$tag-windows-x86_64.zip"
 Get-FileHash "neo-desktop-$tag-windows-x86_64.zip" -Algorithm SHA256 > "neo-desktop-$tag-windows-x86_64.zip.sha256"
 ```

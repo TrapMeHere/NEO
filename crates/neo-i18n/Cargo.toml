@@ -6,7 +6,7 @@ authors.workspace = true
 repository.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+license-file.workspace = true
 description = "NEO 界面文本目录（i18n JSON，编译期嵌入）"
 
 [dependencies]

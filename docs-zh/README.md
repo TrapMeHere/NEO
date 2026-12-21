@@ -68,5 +68,5 @@
 
 ## 许可
 
-文档采用 **CC-BY-SA-4.0**；代码为 **Apache-2.0 OR MIT**。详见根目录
+文档采用 **CC-BY-SA-4.0**；代码为 **MITNC-1.0**。详见根目录
 [LICENSE](../LICENSE) 与 [NOTICE](../NOTICE)。

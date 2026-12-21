@@ -54,7 +54,7 @@ NEO 的目标是**完整替代 JOSM 的编辑工作流**，数据规模 1M–10M
 - 单进程单地址空间：快照切换零拷贝，拾取与渲染同帧，无 IPC 延迟。
 - 无 GC：帧时间可预测；内存布局（SoA）可显式控制，10M 对象才有可行路径。
 - 自建 wgpu 管线：批次化、实例化、GPU 拾取、文字图集都可按需设计，不被 UI 框架的 immediate-mode 限制。
-- 许可干净：MIT/Apache-2.0 双许可，不与 GPL 资产混用；JOSM 只作行为参考。
+- 许可干净：MITNC-1.0，不与 GPL 资产混用；JOSM 只作行为参考。
 - 依赖面可控：`neo-render` 只依赖 `wgpu` + `egui-wgpu` + `bytemuck`，不依赖 store/editor/ui。
 
 **负面 / 代价**

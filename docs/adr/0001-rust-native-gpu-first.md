@@ -54,7 +54,7 @@ They cannot be chosen separately: choosing a WebView means giving up a custom wg
 - Single process, single address space: snapshot swaps are zero-copy, picking and rendering happen in the same frame, no IPC latency.
 - No GC: predictable frame times; memory layout (SoA) is explicitly controllable, which is the only viable path at 10M objects.
 - Custom wgpu pipeline: batching, instancing, GPU picking, and text atlases can be designed as needed without being limited by the UI framework's immediate mode.
-- Clean licensing: MIT/Apache-2.0 dual license, no mixing with GPL assets; JOSM is a behavioral reference only.
+- Clean licensing: MITNC-1.0, no mixing with GPL assets; JOSM is a behavioral reference only.
 - Controllable dependency surface: `neo-render` depends only on `wgpu` + `egui-wgpu` + `bytemuck`, not on store/editor/ui.
 
 **Negative / costs**

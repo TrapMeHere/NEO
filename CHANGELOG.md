@@ -5,6 +5,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+### Changed
+
+- Code license is MITNC-1.0 (`LicenseRef-MITNC-1.0`); documentation remains CC-BY-SA-4.0
+
 ### Planned
 
 - More validator rules and relation-member presets

@@ -96,5 +96,5 @@ Desktop smoke testing is manual: there is no automated UI-input script in this r
 
 ## License
 
-By submitting a contribution you agree to license code under `Apache-2.0 OR MIT` and documentation under CC-BY-SA-4.0.
+By submitting a contribution you agree to license code under `MITNC-1.0` (`LicenseRef-MITNC-1.0`) and documentation under CC-BY-SA-4.0.
 Do not submit code or assets from JOSM or other GPL projects; see the clean-room rules in docs/17.

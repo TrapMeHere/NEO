@@ -28,5 +28,5 @@
 
 ## 许可
 
-代码采用 **Apache-2.0 OR MIT** 双许可；文档采用 **CC-BY-SA-4.0**；
+代码采用 **MITNC-1.0**；文档采用 **CC-BY-SA-4.0**；
 字体/图标与 OSM 数据的许可见 [NOTICE](https://github.com/TrapMeHere/NEO/blob/master/NOTICE)。

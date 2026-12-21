@@ -21,8 +21,6 @@ Source: "update.json"; DestDir: "{app}"
 ; 字体/预设是外置资源：漏打包会导致中文 tofu、预设为空。
 Source: "assets\*"; DestDir: "{app}\assets"; Flags: recursesubdirs createallsubdirs
 Source: "LICENSE"; DestDir: "{app}"
-Source: "LICENSE-MIT"; DestDir: "{app}"
-Source: "LICENSE-APACHE"; DestDir: "{app}"
 Source: "NOTICE"; DestDir: "{app}"
 
 [Icons]

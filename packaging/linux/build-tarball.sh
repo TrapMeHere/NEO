@@ -9,7 +9,7 @@ mkdir -p "$stage/usr/bin" "$stage/usr/share/applications" "$stage/usr/share/neo/
 cp target/release/neo-cli target/release/neo-desktop "$stage/usr/bin/"
 cp packaging/linux/neo.desktop "$stage/usr/share/applications/"
 cp -R assets/fonts assets/presets assets/styles "$stage/usr/share/neo/assets/"
-cp NOTICE LICENSE LICENSE-MIT LICENSE-APACHE "$stage/usr/share/neo/"
+cp NOTICE LICENSE "$stage/usr/share/neo/"
 printf '%s\n' '{"version":"0.1.0","url":"https://example.invalid/neo-0.1.0-linux-x64.tar.gz"}' > "$stage/update.json"
 mkdir -p dist
 tar -C "$stage" -czf dist/neo-linux-x64.tar.gz .
